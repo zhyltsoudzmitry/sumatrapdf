@@ -1,0 +1,100 @@
+name: SumatraPDF Custom Portable v3
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025-vs2026
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - name: Apply v3 palette patch
+        shell: pwsh
+        run: |
+          $encoded = @'
+          LS0tIGEvc3JjL0NvbW1hbmRQYWxldHRlLmNwcAorKysgYi9zcmMvQ29tbWFuZFBhbGV0dGUuY3Bw
+          CkBAIC0xNTgwLDcgKzE1ODAsNyBAQAogICAgICAgICB9CiAgICAgICAgIEl0ZW1EYXRhQ1AgZGF0
+          YTsKICAgICAgICAgZGF0YS5maWxlUGF0aCA9IGZzLT5maWxlUGF0aDsKLSAgICAgICAgZmlsZUhp
+          c3RvcnkuQXBwZW5kKHMsIGRhdGEpOworICAgICAgICBmaWxlSGlzdG9yeS5BcHBlbmQoZm10KCIl
+          MDJkICVzIiwgbGVuKGZpbGVIaXN0b3J5KSArIDEsIHMpLCBkYXRhKTsKICAgICB9CiB9CiAKQEAg
+          LTE5MTYsNCArMTkxNiwxMSBAQAogICAgICAgICByZXR1cm47CiAgICAgfQogICAgIENvbW1hbmRQ
+          YWxldHRlU2V0Q3VycmVudFNlbGVjdGlvbih0aGlzLCAwKTsKLX0KKyAgICAvLyBBdXRvbWF0aWNh
+          bGx5IG9wZW4gdGhlIHNvbGUgZmlsdGVyZWQgZG9jdW1lbnQgd2l0aG91dCB3YWl0aW5nIGZvciBF
+          bnRlci4KKyAgICAvLyBBbiBlbXB0eSBAIG9yICMgcXVlcnkgbXVzdCBuZXZlciB0cmlnZ2VyIHRo
+          aXMgYmVoYXZpb3IuCisgICAgYm9vbCB0YWJRdWVyeSA9IHN0cjo6U3RhcnRzV2l0aChmaWx0ZXIs
+          IFN0cihrUGFsZXR0ZVByZWZpeFRhYnMpKTsKKyAgICBib29sIGhpc3RvcnlRdWVyeSA9IHN0cjo6
+          U3RhcnRzV2l0aChmaWx0ZXIsIFN0cihrUGFsZXR0ZVByZWZpeEZpbGVIaXN0b3J5KSk7CisgICAg
+          aWYgKCh0YWJRdWVyeSB8fCBoaXN0b3J5UXVlcnkpICYmIG5JdGVtcyA9PSAxICYmIGxlbihmaWx0
+          ZXIpID4gMSAmJiAhc21hcnRUYWJNb2RlKSB7CisgICAgICAgIEV4ZWN1dGVDdXJyZW50U2VsZWN0
+          aW9uKCk7CisgICAgfQorfQotLS0gYS9zcmMvc2hhcmVkL0NvbW1hbmRQYWxldHRlQ29tbW9uLmNw
+          cAorKysgYi9zcmMvc2hhcmVkL0NvbW1hbmRQYWxldHRlQ29tbW9uLmNwcApAQCAtMjg0LDYgKzI4
+          NCw0NiBAQAogICAgIH0KIH0KIAorLy8gTnVtYmVyZWQgcm93cyBhcmUgc2VhcmNoZWQgYnkgdGhl
+          aXIgb3JpZ2luYWwgZmlsZW5hbWVzIGZpcnN0LgorLy8gSWYgYSBudW1lcmljIHF1ZXJ5IGhhcyBu
+          byBmaWxlbmFtZSBwcmVmaXggbWF0Y2gsIHVzZSBpdHMgb3JkaW5hbC4KK3N0YXRpYyB2b2lkIEZp
+          bHRlck51bWJlcmVkUm93cyhTdHJWZWNDUCYgcm93cywgY29uc3QgU3RyVmVjJiB3b3JkcywgU3Ry
+          VmVjQ1AmIG91dCwgYm9vbCBhbGxvd09yZGluYWwpIHsKKyAgICBpbnQgbiA9IGxlbihyb3dzKTsK
+          KyAgICBib29sIG51bWVyaWMgPSBhbGxvd09yZGluYWwgJiYgbGVuKHdvcmRzKSA9PSAxICYmIGxl
+          bih3b3Jkc1swXSkgPiAwOworICAgIGludCBudW1iZXIgPSAwOworICAgIGlmIChudW1lcmljKSB7
+          CisgICAgICAgIGZvciAoaW50IGogPSAwOyBqIDwgbGVuKHdvcmRzWzBdKTsgaisrKSB7CisgICAg
+          ICAgICAgICBjaGFyIGMgPSB3b3Jkc1swXS5zW2pdOworICAgICAgICAgICAgaWYgKGMgPCAnMCcg
+          fHwgYyA+ICc5JyB8fCBudW1iZXIgPiAxMDAwMDAwKSB7CisgICAgICAgICAgICAgICAgbnVtZXJp
+          YyA9IGZhbHNlOworICAgICAgICAgICAgICAgIGJyZWFrOworICAgICAgICAgICAgfQorICAgICAg
+          ICAgICAgbnVtYmVyID0gbnVtYmVyICogMTAgKyAoYyAtICcwJyk7CisgICAgICAgIH0KKyAgICB9
+          CisgICAgYm9vbCBoYXNOYW1lUHJlZml4ID0gZmFsc2U7CisgICAgaWYgKG51bWVyaWMpIHsKKyAg
+          ICAgICAgZm9yIChpbnQgaSA9IDA7IGkgPCBuOyBpKyspIHsKKyAgICAgICAgICAgIFN0ciByb3cg
+          PSByb3dzW2ldOworICAgICAgICAgICAgaW50IHNwYWNlID0gc3RyOjpJbmRleE9mQ2hhcihyb3cs
+          ICcgJyk7CisgICAgICAgICAgICBTdHIgbmFtZSA9IHNwYWNlID49IDAgPyBTdHIocm93LnMgKyBz
+          cGFjZSArIDEsIHJvdy5sZW4gLSBzcGFjZSAtIDEpIDogcm93OworICAgICAgICAgICAgaWYgKEZp
+          bHRlckluZGV4T2YobmFtZSwgd29yZHNbMF0sIG51bGxwdHIpID09IDApIHsKKyAgICAgICAgICAg
+          ICAgICBoYXNOYW1lUHJlZml4ID0gdHJ1ZTsKKyAgICAgICAgICAgICAgICBicmVhazsKKyAgICAg
+          ICAgICAgIH0KKyAgICAgICAgfQorICAgIH0KKyAgICBmb3IgKGludCBpID0gMDsgaSA8IG47IGkr
+          KykgeworICAgICAgICBTdHIgcm93ID0gcm93c1tpXTsKKyAgICAgICAgaW50IHNwYWNlID0gc3Ry
+          OjpJbmRleE9mQ2hhcihyb3csICcgJyk7CisgICAgICAgIFN0ciBuYW1lID0gc3BhY2UgPj0gMCA/
+          IFN0cihyb3cucyArIHNwYWNlICsgMSwgcm93LmxlbiAtIHNwYWNlIC0gMSkgOiByb3c7CisgICAg
+          ICAgIGJvb2wgbWF0Y2ggPSBudW1lcmljID8gKGhhc05hbWVQcmVmaXggPyBGaWx0ZXJJbmRleE9m
+          KG5hbWUsIHdvcmRzWzBdLCBudWxscHRyKSA9PSAwIDogbnVtYmVyID09IGkgKyAxKQorICAgICAg
+          ICAgICAgICAgICAgICAgICAgICAgICA6IEZpbHRlck1hdGNoZXMobmFtZSwgd29yZHMpOworICAg
+          ICAgICBpZiAobWF0Y2gpIHsKKyAgICAgICAgICAgIG91dC5BcHBlbmRGcm9tKCZyb3dzLCBpKTsK
+          KyAgICAgICAgfQorICAgIH0KK30KKwogLy8gIlpvb21JbmNyZW1lbnQgPSAyNSIgLT4gcGF0aCAi
+          Wm9vbUluY3JlbWVudCIsIHZhbHVlICIyNSIuIEZhbHNlIHdoZW4gdGhlCiAvLyBxdWVyeSBpcyBz
+          dGlsbCBuYW1pbmcgYSBzZXR0aW5nLCBzbyB0aGUgbGlzdCBrZWVwcyBmaWx0ZXJpbmcgc2V0dGlu
+          Z3MuCiBib29sIFNwbGl0U2V0dGluZ1ZhbHVlUXVlcnkoU3RyIHF1ZXJ5LCBTdHImIHBhdGgsIFN0
+          ciYgdmFsdWUpIHsKQEAgLTMwMiwxMyArMzQyLDEzIEBACiAgICAgSXRlbURhdGFDUCBkYXRhOwog
+          ICAgIGRhdGEudGFiID0gdGFiOwogICAgIGlmICh0YWItPklzQWJvdXRUYWIoKSkgewotICAgICAg
+          ICB0YWJzLkFwcGVuZChUcigiSG9tZSIpLCBkYXRhKTsKKyAgICAgICAgdGFicy5BcHBlbmQoZm10
+          KCIlMDJkICVzIiwgbGVuKHRhYnMpICsgMSwgVHIoIkhvbWUiKSksIGRhdGEpOwogICAgIH0gZWxz
+          ZSB7CiAgICAgICAgIGF1dG8gbmFtZSA9IHBhdGg6OkdldEJhc2VOYW1lVGVtcCh0YWItPmZpbGVQ
+          YXRoKTsKICAgICAgICAgaWYgKGxlbihuYW1lKSA9PSAwKSB7CiAgICAgICAgICAgICByZXR1cm47
+          CiAgICAgICAgIH0KLSAgICAgICAgdGFicy5BcHBlbmQobmFtZSwgZGF0YSk7CisgICAgICAgIHRh
+          YnMuQXBwZW5kKGZtdCgiJTAyZCAlcyIsIGxlbih0YWJzKSArIDEsIG5hbWUpLCBkYXRhKTsKICAg
+          ICB9CiAgICAgaWYgKHRhYiA9PSBjdXJyVGFiKSB7CiAgICAgICAgIGN1cnJUYWJJZHggPSBsZW4o
+          dGFicykgLSAxOwpAQCAtNDQwLDEwICs0ODAsMTAgQEAKICAgICBTcGxpdEZpbHRlclRvV29yZHMo
+          ZmlsdGVyLCBzcmMuZmlsdGVyV29yZHMpOwogCiAgICAgaWYgKHNlYXJjaFRhYnMpIHsKLSAgICAg
+          ICAgRmlsdGVyU3RyaW5ncyhzcmMudGFicywgc3JjLmZpbHRlcldvcmRzLCBvdXQpOworICAgICAg
+          ICBGaWx0ZXJOdW1iZXJlZFJvd3Moc3JjLnRhYnMsIHNyYy5maWx0ZXJXb3Jkcywgb3V0LCBtb2Rl
+          ID09IFBhbGV0dGVNb2RlOjpUYWJzKTsKICAgICB9CiAgICAgaWYgKHNlYXJjaEhpc3RvcnkpIHsK
+          LSAgICAgICAgRmlsdGVyU3RyaW5ncyhzcmMuZmlsZUhpc3RvcnksIHNyYy5maWx0ZXJXb3Jkcywg
+          b3V0KTsKKyAgICAgICAgRmlsdGVyTnVtYmVyZWRSb3dzKHNyYy5maWxlSGlzdG9yeSwgc3JjLmZp
+          bHRlcldvcmRzLCBvdXQsIG1vZGUgPT0gUGFsZXR0ZU1vZGU6OkZpbGVIaXN0b3J5KTsKICAgICB9
+          CiAgICAgaWYgKHNlYXJjaENvbW1hbmRzKSB7CiAgICAgICAgIEZpbHRlclN0cmluZ3Moc3JjLmNv
+          bW1hbmRzLCBzcmMuZmlsdGVyV29yZHMsIG91dCk7Cg==
+          '@
+          [IO.File]::WriteAllBytes('custom.patch', [Convert]::FromBase64String(($encoded -replace '\s','')))
+          git apply --check custom.patch
+          if ($LASTEXITCODE -ne 0) { throw 'Patch does not match repository revision.' }
+          git apply custom.patch
+          if ($LASTEXITCODE -ne 0) { throw 'Patch failed.' }
+      - name: Build portable Windows x64
+        shell: pwsh
+        run: bun cmd/build.ts -all
+      - name: Upload portable executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: SumatraPDF-Custom-Portable-v3
+          path: out/rel64/SumatraPDF-static.exe
+          if-no-files-found: error
+          retention-days: 7
