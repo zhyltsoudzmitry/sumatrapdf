@@ -1,4 +1,4 @@
-name: SumatraPDF Custom Portable v21 (Ctrl+Alt+Numpad tab selection)
+name: SumatraPDF Custom Portable v22 (Ctrl+Alt+Numpad tab selection)
 on:
   workflow_dispatch:
 permissions:
