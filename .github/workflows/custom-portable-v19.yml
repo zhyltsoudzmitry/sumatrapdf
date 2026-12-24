@@ -1,4 +1,4 @@
-name: SumatraPDF Custom Portable v20 (Objective 3 + refresh + numpad fix)
+name: SumatraPDF Custom Portable v21 (Ctrl+Alt+Numpad tab selection)
 on:
   workflow_dispatch:
 permissions:
@@ -230,7 +230,7 @@ jobs:
               Write-Warning '3.5: pattern not found'
             }
           }
-      - name: Apply Objective 3.1 (Alt + Numpad tab selection - last WPARAM before WM_SYSCHAR)
+      - name: Apply Objective 3.1 (Ctrl+Alt + Numpad tab selection)
         shell: pwsh
         run: |
           $f = 'src/SumatraPDF.cpp'
@@ -263,9 +263,8 @@ jobs:
           }
 
           $i = $caseMatch.Groups[0].Value -replace '^([ \t]*)case.*$', '$1'
-          $downSnippet1 = "${i}    if ($wp == VK_MENU || $wp == VK_LMENU || $wp == VK_RMENU) { gAltDownForNumpad = true; gNumpadTabDigits = 0; }"
-          $downSnippet2 = "${i}    if (gAltDownForNumpad && $wp >= VK_NUMPAD0 && $wp <= VK_NUMPAD9) { int digit = (int)($wp - VK_NUMPAD0); gNumpadTabDigits = gNumpadTabDigits * 10 + digit; if (gNumpadTabDigits > 999) { gNumpadTabDigits = 0; } return 0; }"
-          $upSnippet1 = "${i}    if (($wp == VK_MENU || $wp == VK_LMENU || $wp == VK_RMENU) && gAltDownForNumpad) { gAltDownForNumpad = false; int digits = gNumpadTabDigits; gNumpadTabDigits = 0; if (digits > 0 && win && win->tabsVisible && digits <= len(win->Tabs())) { TabsSelect(win, digits - 1); } return 0; }"
+          $downSnippet = "${i}    if ($wp >= VK_NUMPAD0 && $wp <= VK_NUMPAD9 && (GetKeyState(VK_CONTROL) & 0x8000) && (GetKeyState(VK_MENU) & 0x8000)) { gAltDownForNumpad = true; int digit = (int)($wp - VK_NUMPAD0); gNumpadTabDigits = gNumpadTabDigits * 10 + digit; if (gNumpadTabDigits > 999) { gNumpadTabDigits = 0; } return 0; }"
+          $upSnippet = "${i}    if (($wp == VK_MENU || $wp == VK_LMENU || $wp == VK_RMENU) && gAltDownForNumpad) { gAltDownForNumpad = false; int digits = gNumpadTabDigits; gNumpadTabDigits = 0; if (digits > 0 && win && digits <= len(win->Tabs())) { TabsSelect(win, digits - 1); } return 0; }"
 
           $hasDown = $c -match '(?m)^[ \t]*case\s+WM_SYSKEYDOWN\s*:'
           $hasUp = $c -match '(?m)^[ \t]*case\s+WM_SYSKEYUP\s*:'
@@ -273,13 +272,12 @@ jobs:
           $injectLines = New-Object System.Collections.Generic.List[string]
           if (-not $hasDown) {
             $injectLines.Add("${i}case WM_SYSKEYDOWN:")
-            $injectLines.Add($downSnippet1)
-            $injectLines.Add($downSnippet2)
+            $injectLines.Add($downSnippet)
             $injectLines.Add("${i}    break;")
           }
           if (-not $hasUp) {
             $injectLines.Add("${i}case WM_SYSKEYUP:")
-            $injectLines.Add($upSnippet1)
+            $injectLines.Add($upSnippet)
             $injectLines.Add("${i}    break;")
           }
           $injectLines.Add("${i}case WM_SYSCHAR:")
@@ -288,20 +286,20 @@ jobs:
           $c = [regex]::Replace($c, '(?m)^[ \t]*case\s+WM_SYSCHAR\s*:', $inject, 1)
 
           if ($hasDown) {
-            $c = [regex]::Replace($c, '(?m)^([ \t]*)case\s+WM_SYSKEYDOWN\s*:', "`$0`n$downSnippet1`n$downSnippet2", 1)
+            $c = [regex]::Replace($c, '(?m)^([ \t]*)case\s+WM_SYSKEYDOWN\s*:', "`$0`n$downSnippet", 1)
           }
           if ($hasUp) {
-            $c = [regex]::Replace($c, '(?m)^([ \t]*)case\s+WM_SYSKEYUP\s*:', "`$0`n$upSnippet1", 1)
+            $c = [regex]::Replace($c, '(?m)^([ \t]*)case\s+WM_SYSKEYUP\s*:', "`$0`n$upSnippet", 1)
           }
           Set-Content -Path $f -Value $c -NoNewline
-          Write-Host '3.1 Numpad applied in' $f 'using parameter' $wp
+          Write-Host '3.1 Ctrl+Alt+Numpad applied in' $f 'using parameter' $wp
       - name: Build portable Windows x64
         shell: pwsh
         run: bun cmd/build.ts -all
       - name: Upload portable executable
         uses: actions/upload-artifact@v4
         with:
-          name: SumatraPDF-Custom-Portable-v18
+          name: SumatraPDF-Custom-Portable-v19
           path: out/rel64/SumatraPDF-static.exe
           if-no-files-found: error
           retention-days: 7
