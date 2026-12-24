@@ -1,0 +1,116 @@
+name: SumatraPDF Custom Portable v5
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025-vs2026
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - name: Apply v4 palette patch (v3 base + v4 delta)
+        shell: pwsh
+        run: |
+          $encoded = @'
+          LS0tIGEvc3JjL0NvbW1hbmRQYWxldHRlLmNwcAorKysgYi9zcmMvQ29tbWFuZFBhbGV0dGUuY3Bw
+          CkBAIC0xNTgwLDcgKzE1ODAsNyBAQAogICAgICAgICB9CiAgICAgICAgIEl0ZW1EYXRhQ1AgZGF0
+          YTsKICAgICAgICAgZGF0YS5maWxlUGF0aCA9IGZzLT5maWxlUGF0aDsKLSAgICAgICAgZmlsZUhp
+          c3RvcnkuQXBwZW5kKHMsIGRhdGEpOworICAgICAgICBmaWxlSGlzdG9yeS5BcHBlbmQoZm10KCIl
+          MDJkICVzIiwgbGVuKGZpbGVIaXN0b3J5KSArIDEsIHMpLCBkYXRhKTsKICAgICB9CiB9CiAKQEAg
+          LTE5MTYsNCArMTkxNiwxMSBAQAogICAgICAgICByZXR1cm47CiAgICAgfQogICAgIENvbW1hbmRQ
+          YWxldHRlU2V0Q3VycmVudFNlbGVjdGlvbih0aGlzLCAwKTsKLX0KKyAgICAvLyBBdXRvbWF0aWNh
+          bGx5IG9wZW4gdGhlIHNvbGUgZmlsdGVyZWQgZG9jdW1lbnQgd2l0aG91dCB3YWl0aW5nIGZvciBF
+          bnRlci4KKyAgICAvLyBBbiBlbXB0eSBAIG9yICMgcXVlcnkgbXVzdCBuZXZlciB0cmlnZ2VyIHRo
+          aXMgYmVoYXZpb3IuCisgICAgYm9vbCB0YWJRdWVyeSA9IHN0cjo6U3RhcnRzV2l0aChmaWx0ZXIs
+          IFN0cihrUGFsZXR0ZVByZWZpeFRhYnMpKTsKKyAgICBib29sIGhpc3RvcnlRdWVyeSA9IHN0cjo6
+          U3RhcnRzV2l0aChmaWx0ZXIsIFN0cihrUGFsZXR0ZVByZWZpeEZpbGVIaXN0b3J5KSk7CisgICAg
+          aWYgKCh0YWJRdWVyeSB8fCBoaXN0b3J5UXVlcnkpICYmIG5JdGVtcyA9PSAxICYmIGxlbihmaWx0
+          ZXIpID4gMSAmJiAhc21hcnRUYWJNb2RlKSB7CisgICAgICAgIEV4ZWN1dGVDdXJyZW50U2VsZWN0
+          aW9uKCk7CisgICAgfQorfQotLS0gYS9zcmMvc2hhcmVkL0NvbW1hbmRQYWxldHRlQ29tbW9uLmNw
+          cAorKysgYi9zcmMvc2hhcmVkL0NvbW1hbmRQYWxldHRlQ29tbW9uLmNwcApAQCAtMjg0LDYgKzI4
+          NCw0NiBAQAogICAgIH0KIH0KIAorLy8gTnVtYmVyZWQgcm93cyBhcmUgc2VhcmNoZWQgYnkgdGhl
+          aXIgb3JpZ2luYWwgZmlsZW5hbWVzIGZpcnN0LgorLy8gSWYgYSBudW1lcmljIHF1ZXJ5IGhhcyBu
+          byBmaWxlbmFtZSBwcmVmaXggbWF0Y2gsIHVzZSBpdHMgb3JkaW5hbC4KK3N0YXRpYyB2b2lkIEZp
+          bHRlck51bWJlcmVkUm93cyhTdHJWZWNDUCYgcm93cywgY29uc3QgU3RyVmVjJiB3b3JkcywgU3Ry
+          VmVjQ1AmIG91dCwgYm9vbCBhbGxvd09yZGluYWwpIHsKKyAgICBpbnQgbiA9IGxlbihyb3dzKTsK
+          KyAgICBib29sIG51bWVyaWMgPSBhbGxvd09yZGluYWwgJiYgbGVuKHdvcmRzKSA9PSAxICYmIGxl
+          bih3b3Jkc1swXSkgPiAwOworICAgIGludCBudW1iZXIgPSAwOworICAgIGlmIChudW1lcmljKSB7
+          CisgICAgICAgIGZvciAoaW50IGogPSAwOyBqIDwgbGVuKHdvcmRzWzBdKTsgaisrKSB7CisgICAg
+          ICAgICAgICBjaGFyIGMgPSB3b3Jkc1swXS5zW2pdOworICAgICAgICAgICAgaWYgKGMgPCAnMCcg
+          fHwgYyA+ICc5JyB8fCBudW1iZXIgPiAxMDAwMDAwKSB7CisgICAgICAgICAgICAgICAgbnVtZXJp
+          YyA9IGZhbHNlOworICAgICAgICAgICAgICAgIGJyZWFrOworICAgICAgICAgICAgfQorICAgICAg
+          ICAgICAgbnVtYmVyID0gbnVtYmVyICogMTAgKyAoYyAtICcwJyk7CisgICAgICAgIH0KKyAgICB9
+          CisgICAgYm9vbCBoYXNOYW1lUHJlZml4ID0gZmFsc2U7CisgICAgaWYgKG51bWVyaWMpIHsKKyAg
+          ICAgICAgZm9yIChpbnQgaSA9IDA7IGkgPCBuOyBpKyspIHsKKyAgICAgICAgICAgIFN0ciByb3cg
+          PSByb3dzW2ldOworICAgICAgICAgICAgaW50IHNwYWNlID0gc3RyOjpJbmRleE9mQ2hhcihyb3cs
+          ICcgJyk7CisgICAgICAgICAgICBTdHIgbmFtZSA9IHNwYWNlID49IDAgPyBTdHIocm93LnMgKyBz
+          cGFjZSArIDEsIHJvdy5sZW4gLSBzcGFjZSAtIDEpIDogcm93OworICAgICAgICAgICAgaWYgKEZp
+          bHRlckluZGV4T2YobmFtZSwgd29yZHNbMF0sIG51bGxwdHIpID09IDApIHsKKyAgICAgICAgICAg
+          ICAgICBoYXNOYW1lUHJlZml4ID0gdHJ1ZTsKKyAgICAgICAgICAgICAgICBicmVhazsKKyAgICAg
+          ICAgICAgIH0KKyAgICAgICAgfQorICAgIH0KKyAgICBmb3IgKGludCBpID0gMDsgaSA8IG47IGkr
+          KykgeworICAgICAgICBTdHIgcm93ID0gcm93c1tpXTsKKyAgICAgICAgaW50IHNwYWNlID0gc3Ry
+          OjpJbmRleE9mQ2hhcihyb3csICcgJyk7CisgICAgICAgIFN0ciBuYW1lID0gc3BhY2UgPj0gMCA/
+          IFN0cihyb3cucyArIHNwYWNlICsgMSwgcm93LmxlbiAtIHNwYWNlIC0gMSkgOiByb3c7CisgICAg
+          ICAgIGJvb2wgbWF0Y2ggPSBudW1lcmljID8gKGhhc05hbWVQcmVmaXggPyBGaWx0ZXJJbmRleE9m
+          KG5hbWUsIHdvcmRzWzBdLCBudWxscHRyKSA9PSAwIDogbnVtYmVyID09IGkgKyAxKQorICAgICAg
+          ICAgICAgICAgICAgICAgICAgICAgIDogRmlsdGVyTWF0Y2hlcyhuYW1lLCB3b3Jkcyk7CisgICAg
+          ICAgIGlmIChtYXRjaCkgeworICAgICAgICAgICAgb3V0LkFwcGVuZEZyb20oJnJvd3MsIGkpOwor
+          ICAgICAgICB9CisgICAgfQorfQorCiAvLyAiWm9vbUluY3JlbWVudCA9IDI1IiAtPiBwYXRoICJa
+          b29tSW5jcmVtZW50IiwgdmFsdWUgIjI1Ii4gRmFsc2Ugd2hlbiB0aGUKIC8vIHF1ZXJ5IGlzIHN0
+          aWxsIG5hbWluZyBhIHNldHRpbmcsIHNvIHRoZSBsaXN0IGtlZXBzIGZpbHRlcmluZyBzZXR0aW5n
+          cy4KIGJvb2wgU3BsaXRTZXR0aW5nVmFsdWVRdWVyeShTdHIgcXVlcnksIFN0ciYgcGF0aCwgU3Ry
+          JiB2YWx1ZSkgewpAQCAtMzAyLDEzICszNDIsMTMgQEAKICAgICBJdGVtRGF0YUNQIGRhdGE7CiAg
+          ICAgZGF0YS50YWIgPSB0YWI7CiAgICAgaWYgKHRhYi0+SXNBYm91dFRhYigpKSB7Ci0gICAgICAg
+          IHRhYnMuQXBwZW5kKFRyKCJIb21lIiksIGRhdGEpOworICAgICAgICB0YWJzLkFwcGVuZChmbXQo
+          IiUwMmQgJXMiLCBsZW4odGFicykgKyAxLCBUcigiSG9tZSIpKSwgZGF0YSk7CiAgICAgfSBlbHNl
+          IHsKICAgICAgICAgYXV0byBuYW1lID0gcGF0aDo6R2V0QmFzZU5hbWVUZW1wKHRhYi0+ZmlsZVBh
+          dGgpOwogICAgICAgICBpZiAobGVuKG5hbWUpID09IDApIHsKICAgICAgICAgICAgIHJldHVybjsK
+          ICAgICAgICAgfQotICAgICAgICB0YWJzLkFwcGVuZChuYW1lLCBkYXRhKTsKKyAgICAgICAgdGFi
+          cy5BcHBlbmQoZm10KCIlMDJkICVzIiwgbGVuKHRhYnMpICsgMSwgbmFtZSksIGRhdGEpOwogICAg
+          IH0KICAgICBpZiAodGFiID09IGN1cnJUYWIpIHsKICAgICAgICAgY3VyclRhYklkeCA9IGxlbih0
+          YWJzKSAtIDE7CkBAIC00NDAsMTAgKzQ4MCwxMCBAQAogICAgIFNwbGl0RmlsdGVyVG9Xb3Jkcyhm
+          aWx0ZXIsIHNyYy5maWx0ZXJXb3Jkcyk7CiAKICAgICBpZiAoc2VhcmNoVGFicykgewotICAgICAg
+          ICBGaWx0ZXJTdHJpbmdzKHNyYy50YWJzLCBzcmMuZmlsdGVyV29yZHMsIG91dCk7CisgICAg
+          ICAgIEZpbHRlck51bWJlcmVkUm93cyhzcmMudGFicywgc3JjLmZpbHRlcldvcmRzLCBvdXQs
+          IG1vZGUgPT0gUGFsZXR0ZU1vZGU6OlRhYnMpOwogICAgIH0KICAgICBpZiAoc2VhcmNoSGlz
+          dG9yeSkgewotICAgICAgICBGaWx0ZXJTdHJpbmdzKHNyYy5maWxlSGlzdG9yeSwgc3JjLmZp
+          bHRlcldvcmRzLCBvdXQpOworICAgICAgICBGaWx0ZXJOdW1iZXJlZFJvd3Moc3JjLmZpbGVI
+          aXN0b3J5LCBzcmMuZmlsdGVyV29yZHMsIG91dCwgbW9kZSA9PSBQYWxldHRlTW9kZTo6Rmls
+          ZUhpc3RvcnkpOwogICAgIH0KICAgICBpZiAoc2VhcmNoQ29tbWFuZHMpIHsKICAgICAgICAg
+          RmlsdGVyU3RyaW5ncyhzcmMuY29tbWFuZHMsIHNyYy5maWx0ZXJXb3Jkcywgb3V0KTsK
+          '@
+          [IO.File]::WriteAllBytes('custom.patch', [Convert]::FromBase64String(($encoded -replace '\s','')))
+          git apply --check custom.patch
+          if ($LASTEXITCODE -ne 0) { throw 'v3 base does not match repository revision.' }
+          git apply custom.patch
+          if ($LASTEXITCODE -ne 0) { throw 'v3 base patch failed.' }
+          # Delta v4.1: CommandPalette.cpp - single-digit guard
+          $cp = 'src/CommandPalette.cpp'
+          $content = Get-Content $cp -Raw
+          $old1 = 'if ((tabQuery || historyQuery) && nItems == 1 && len(filter) > 1 && !smartTabMode) {'
+          $new1 = "bool singleDigit = len(filter) == 2 && filter.s[1] >= '0' && filter.s[1] <= '9';`n    if ((tabQuery || historyQuery) && nItems == 1 && len(filter) > 1 && !singleDigit && !smartTabMode) {"
+          if ($content -notmatch [regex]::Escape($old1)) { throw 'v4 delta 1: pattern not found in CommandPalette.cpp' }
+          $content = $content.Replace($old1, $new1)
+          Set-Content -Path $cp -Value $content -NoNewline
+          # Delta v4.2: CommandPaletteCommon.cpp - single digit ordinal prefix
+          $cpc = 'src/shared/CommandPaletteCommon.cpp'
+          $content = Get-Content $cpc -Raw
+          $pattern = 'bool match = numeric \? \(hasNamePrefix \? FilterIndexOf\(name, words\[0\], nullptr\) == 0 : number == i \+ 1\)\s*:\s*FilterMatches\(name, words\);'
+          if ($content -notmatch $pattern) { throw 'v4 delta 2: pattern not found in CommandPaletteCommon.cpp' }
+          $replacement = "// A single digit filters ordinal prefixes rather than selecting immediately.`n        bool singleDigit = numeric && len(words[0]) == 1;`n        bool ordinalPrefix = singleDigit && (row.s[0] == words[0].s[0] || number == i + 1);`n        bool match = singleDigit ? (ordinalPrefix || FilterIndexOf(name, words[0], nullptr) == 0)`n                    : numeric ? (hasNamePrefix ? FilterIndexOf(name, words[0], nullptr) == 0 : number == i + 1)`n                              : FilterMatches(name, words);"
+          $content = [regex]::Replace($content, $pattern, $replacement)
+          Set-Content -Path $cpc -Value $content -NoNewline
+      - name: Build portable Windows x64
+        shell: pwsh
+        run: bun cmd/build.ts -all
+      - name: Upload portable executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: SumatraPDF-Custom-Portable-v5
+          path: out/rel64/SumatraPDF-static.exe
+          if-no-files-found: error
+          retention-days: 7
