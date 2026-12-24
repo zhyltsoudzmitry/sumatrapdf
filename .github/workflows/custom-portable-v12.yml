@@ -1,0 +1,41 @@
+name: SumatraPDF Custom Portable v12 (Objective 3 complete + tab title refresh + numpad)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025-vs2026
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - name: Apply v4 palette patch (base)
+        shell: pwsh
+        run: |
+          $encoded = @'
+          LS0tIGEvc3JjL0NvbW1hbmRQYWxldHRlLmNwcAorKysgYi9zcmMvQ29tbWFuZFBhbGV0dGUuY3Bw
+          CkBAIC0xNTgwLDcgKzE1ODAsNyBAQAogICAgICAgICB9CiAgICAgICAgIEl0ZW1EYXRhQ1AgZGF0
+          YTsKICAgICAgICAgZGF0YS5maWxlUGF0aCA9IGZzLT5maWxlUGF0aDsKLSAgICAgICAgZmlsZUhp
+          c3RvcnkuQXBwZW5kKHMsIGRhdGEpOworICAgICAgICBmaWxlSGlzdG9yeS5BcHBlbmQoZm10KCIl
+          MDJkICVzIiwgbGVuKGZpbGVIaXN0b3J5KSArIDEsIHMpLCBkYXRhKTsKICAgICB9CiB9CiAKQEAg
+          LTE5MTYsNCArMTkxNiwxMSBAQAogICAgICAgICByZXR1cm47CiAgICAgfQogICAgIENvbW1hbmRQ
+          YWxldHRlU2V0Q3VycmVudFNlbGVjdGlvbih0aGlzLCAwKTsKLX0KKyAgICAvLyBBdXRvbWF0aWNh
+          bGx5IG9wZW4gdGhlIHNvbGUgZmlsdGVyZWQgZG9jdW1lbnQgd2l0aG91dCB3YWl0aW5nIGZvciBF
+          bnRlci4KKyAgICAvLyBBbiBlbXB0eSBAIG9yICMgcXVlcnkgbXVzdCBuZXZlciB0cmlnZ2VyIHRo
+          aXMgYmVoYXZpb3IuCisgICAgYm9vbCB0YWJRdWVyeSA9IHN0cjo6U3RhcnRzV2l0aChmaWx0ZXIs
+          IFN0cihrUGFsZXR0ZVByZWZpeFRhYnMpKTsKKyAgICBib29sIGhpc3RvcnlRdWVyeSA9IHN0cjo6
+          U3RhcnRzV2l0aChmaWx0ZXIsIFN0cihrUGFsZXR0ZVByZWZpeEZpbGVIaXN0b3J5KSk7CisgICAg
+          aWYgKCh0YWJRdWVyeSB8fCBoaXN0b3J5UXVlcnkpICYmIG5JdGVtcyA9PSAxICYmIGxlbihmaWx0
+          ZXIpID4gMSAmJiAhc21hcnRUYWJNb2RlKSB7CisgICAgICAgIEV4ZWN1dGVDdXJyZW50U2VsZWN0
+          aW9uKCk7CisgICAgfQorfQotLS0gYS9zcmMvc2hhcmVkL0NvbW1hbmRQYWxldHRlQ29tbW9uLmNw
+          cAorKysgYi9zcmMvc2hhcmVkL0NvbW1hbmRQYWxldHRlQ29tbW9uLmNwcApAQCAtMjg0LDYgKzI4
+          NCw0NiBAQAogICAgIH0KIH0KIAorLy8gTnVtYmVyZWQgcm93cyBhcmUgc2VhcmNoZWQgYnkgdGhl
+          aXIgb3JpZ2luYWwgZmlsZW5hbWVzIGZpcnN0LgorLy8gSWYgYSBudW1lcmljIHF1ZXJ5IGhhcyBu
+          byBmaWxlbmFtZSBwcmVmaXggbWF0Y2gsIHVzZSBpdHMgb3JkaW5hbC4KK3N0YXRpYyB2b2lkIEZp
+          bHRlck51bWJlcmVkUm93cyhTdHJWZWNDUCYgcm93cywgY29uc3QgU3RyVmVjJiB3b3JkcywgU3Ry
+          VmVjQ1AmIG91dCwgYm9vbCBhbGxvd09yZGluYWwpIHsKKyAgICBpbnQgbiA9IGxlbihyb3dzKTsK
+          KyAgICBib29sIG51bWVyaWMgPSBhbGxvd09yZGluYWwgJiYgbGVuKHdvcmRzKSA9PSAxICYmIGxl
+          bih3b3Jkc1swXSkgPiAwOworICAgIG
