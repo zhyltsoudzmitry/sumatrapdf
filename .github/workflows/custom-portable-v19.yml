@@ -1,4 +1,4 @@
-name: SumatraPDF Custom Portable v24 (tab numbers auto-refresh + Ctrl+Z/Ctrl+X tab history fixed)
+name: SumatraPDF Custom Portable v24 (Tab history Ctrl+Z/Ctrl+X via MaybeTranslateAccelerator + tab number refresh)
 on:
   workflow_dispatch:
 permissions:
@@ -203,7 +203,7 @@ jobs:
             Write-Warning 'MainWindowTabSelectionChanged pattern not found in Tabs.cpp'
           }
           $insertPoints = @()
-          $fnNames = @('RemoveTab','TabsRemove','TabsClose','CloseTab','SwapTabs','TabsSwap','MoveTab','TabsMove','TabsOnMove','TabsOnDrag','AddTab','TabsAppend','AppendTab','OpenFileInNewTab','TabsInsert','TabsOnDrop','DragTab','OnTabDrag')
+          $fnNames = @('RemoveTab','TabsRemove','TabsClose','CloseTab','SwapTabs','TabsSwap','MoveTab','TabsMove','TabsOnMove','TabsOnDrag','AddTab','TabsAppend','AppendTab','AddTabToWindow','TabsOnChangedDoc','TabsInsert','TabsOnDrop','DragTab','OnTabDrag')
           foreach ($fn in $fnNames) {
             $m = [regex]::Match($c, "(?m)^[^\n]*\b$fn\s*\(([^)]*)\)[^{]*\{")
             if ($m.Success) {
@@ -223,35 +223,6 @@ jobs:
                     $insertPoints += [pscustomobject]@{ Pos = $eb; Text = "    RefreshAllTabTitles($($wm.Groups[1].Value));`n" }
                   } elseif ($tm.Success) {
                     $insertPoints += [pscustomobject]@{ Pos = $eb; Text = "    if ($($tm.Groups[1].Value) && $($tm.Groups[1].Value)->win) { RefreshAllTabTitles($($tm.Groups[1].Value)->win); }`n" }
-                  }
-                }
-              }
-            }
-          }
-          foreach ($kw in @('TabCtrl_InsertItem','TabCtrl_DeleteItem')) {
-            $ms = [regex]::Matches($c, [regex]::Escape($kw))
-            foreach ($mm in $ms) {
-              $before = $c.Substring(0, $mm.Index)
-              $fm = [regex]::Matches($before, '(?m)^(?:static\s+)?[A-Za-z_][A-Za-z0-9_:<>*\s&]*\b([A-Za-z_][A-Za-z0-9_]*)\s*\(([^;{}]*)\)\s*\{')
-              if ($fm.Count -gt 0) {
-                $last = $fm[$fm.Count-1]
-                $sig = $last.Groups[2].Value
-                $bracePos = $last.Index + $last.Length - 1
-                $depth = 0; $endBrace = -1
-                for ($i = $bracePos; $i -lt $c.Length; $i++) {
-                  if ($c[$i] -eq '{') { $depth++ }
-                  elseif ($c[$i] -eq '}') { $depth--; if ($depth -eq 0) { $endBrace = $i; break } }
-                }
-                if ($endBrace -gt 0) {
-                  $body = $c.Substring($bracePos, $endBrace - $bracePos)
-                  if ($body -notmatch 'RefreshAllTabTitles' -and $body -notmatch 'UpdateTabTitle') {
-                    $wm = [regex]::Match($sig, 'MainWindow\s*\*\s*([A-Za-z_][A-Za-z0-9_]*)')
-                    $tm = [regex]::Match($sig, 'WindowTab\s*\*\s*([A-Za-z_][A-Za-z0-9_]*)')
-                    if ($wm.Success) {
-                      $insertPoints += [pscustomobject]@{ Pos = $endBrace; Text = "    RefreshAllTabTitles($($wm.Groups[1].Value));`n" }
-                    } elseif ($tm.Success) {
-                      $insertPoints += [pscustomobject]@{ Pos = $endBrace; Text = "    if ($($tm.Groups[1].Value) && $($tm.Groups[1].Value)->win) { RefreshAllTabTitles($($tm.Groups[1].Value)->win); }`n" }
-                    }
                   }
                 }
               }
@@ -316,23 +287,14 @@ jobs:
             }
           }
           if (-not $done) { throw 'Header with TabsSelect declaration not found' }
-      - name: Apply Objective 3.5 (Ctrl+Z/Ctrl+X intercept in WndProcFrame)
+      - name: Apply Objective 3.5 (Ctrl+Z/Ctrl+X in MaybeTranslateAccelerator)
         shell: pwsh
         run: |
           $f = 'src/SumatraPDF.cpp'
           if (-not (Test-Path $f)) { throw 'src/SumatraPDF.cpp not found' }
           $c = Get-Content $f -Raw
-          $caseMatch = [regex]::Match($c, '(?m)^[ \t]*case\s+WM_SYSCHAR\s*:')
-          if (-not $caseMatch.Success) { throw 'WM_SYSCHAR not found in SumatraPDF.cpp' }
-          $before = $c.Substring(0, $caseMatch.Index)
-          $allWp = [regex]::Matches($before, 'WPARAM\s+([A-Za-z_][A-Za-z0-9_]*)')
-          if ($allWp.Count -eq 0) { throw 'WPARAM parameter name not found before WM_SYSCHAR' }
-          $wp = $allWp[$allWp.Count - 1].Groups[1].Value
-          Write-Host "Detected WPARAM param: $wp"
-          if ($c -notmatch 'IsEditingTextFocusCustom') {
-            $incMatches = [regex]::Matches($c, '(?m)^#include[^\n]*$')
+          if ($c -notmatch 'static bool IsEditingTextFocusCustom\(\)') {
             $helperLines = @(
-              '',
               'static bool IsEditingTextFocusCustom() {',
               '    HWND h = GetFocus();',
               '    if (!h) { return false; }',
@@ -345,38 +307,51 @@ jobs:
               '}',
               ''
             )
-            $helper = $helperLines -join "`n"
-            if ($incMatches.Count -gt 0) {
-              $lastInc = $incMatches[$incMatches.Count - 1]
-              $pos = $lastInc.Index + $lastInc.Length
-              $c = $c.Insert($pos, "`n" + $helper)
-            } else {
-              $c = $helper + $c
-            }
-            Write-Host 'IsEditingTextFocusCustom inserted'
+            $helper = ($helperLines -join "`n") + "`n"
+            $anchorFn = 'static bool MaybeTranslateAccelerator(MSG& msg) {'
+            if ($c -notmatch [regex]::Escape($anchorFn)) { throw 'MaybeTranslateAccelerator not found in SumatraPDF.cpp' }
+            $c = $c.Replace($anchorFn, $helper + $anchorFn)
+            Write-Host 'IsEditingTextFocusCustom inserted before MaybeTranslateAccelerator'
           }
-          $km = [regex]::Matches($before, '(?m)^[ \t]*case\s+WM_KEYDOWN\s*:')
-          if ($km.Count -eq 0) { throw 'case WM_KEYDOWN not found before WM_SYSCHAR in SumatraPDF.cpp' }
-          $lastKm = $km[$km.Count - 1]
-          $insertPos = $lastKm.Index + $lastKm.Length
-          $keyLines = @(
-            '',
-            "    if ((GetKeyState(VK_CONTROL) & 0x8000) && !(GetKeyState(VK_SHIFT) & 0x8000) && !(GetKeyState(VK_MENU) & 0x8000) && !IsEditingTextFocusCustom()) {",
-            "        if ($wp == 'Z') { TabHistoryGoBack(win); return 0; }",
-            "        if ($wp == 'X') { TabHistoryGoForward(win); return 0; }",
-            '    }'
-          )
-          $keySnippet = $keyLines -join "`n"
-          $c = $c.Insert($insertPos, $keySnippet)
+          if ($c -notmatch 'TabHistoryGoBack\(win\)') {
+            $accelAnchor = 'HWND hwndAccel;'
+            if ($c -notmatch [regex]::Escape($accelAnchor)) { throw 'HWND hwndAccel; anchor not found in MaybeTranslateAccelerator' }
+            $interceptLines = @(
+              '    // Custom: Ctrl+Z / Ctrl+X for tab navigation history (when not editing text)',
+              '    if (msg.message == WM_KEYDOWN && IsCtrlPressed() && !IsAltPressed() && !IsShiftPressed() &&',
+              "        (msg.wParam == 'Z' || msg.wParam == 'X')) {",
+              '        MainWindow* win = FindMainWindowByHwnd(msg.hwnd);',
+              '        bool isFrameOrCanvas = win && (msg.hwnd == win->hwndFrame || msg.hwnd == win->hwndCanvas);',
+              '        if (isFrameOrCanvas && !IsEditingTextFocusCustom()) {',
+              "            if (msg.wParam == 'Z' && !win->myTabHistoryPtrs.empty()) {",
+              '                gIgnoreRepeatKey = msg.wParam;',
+              '                TabHistoryGoBack(win);',
+              '                return true;',
+              '            }',
+              "            if (msg.wParam == 'X' && !win->myTabForwardPtrs.empty()) {",
+              '                gIgnoreRepeatKey = msg.wParam;',
+              '                TabHistoryGoForward(win);',
+              '                return true;',
+              '            }',
+              '        }',
+              '    }',
+              ''
+            )
+            $intercept = ($interceptLines -join "`n") + "`n"
+            $idx = $c.IndexOf($accelAnchor)
+            $c = $c.Substring(0, $idx) + $intercept + $c.Substring($idx)
+            Write-Host 'Ctrl+Z / Ctrl+X intercept inserted in MaybeTranslateAccelerator'
+          } else {
+            Write-Host 'TabHistory intercept already present'
+          }
           Set-Content -Path $f -Value $c -NoNewline
-          Write-Host 'Ctrl+Z / Ctrl+X tab history intercept inserted in WndProcFrame'
       - name: Build portable Windows x64
         shell: pwsh
         run: bun cmd/build.ts -all
       - name: Upload portable executable
         uses: actions/upload-artifact@v4
         with:
-          name: SumatraPDF-Custom-Portable-v21
+          name: SumatraPDF-Custom-Portable-v22
           path: out/rel64/SumatraPDF-static.exe
           if-no-files-found: error
           retention-days: 7
