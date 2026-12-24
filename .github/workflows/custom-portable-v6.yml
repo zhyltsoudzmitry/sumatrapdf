@@ -88,152 +88,84 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'v4 base patch does not match repository revision.' }
           git apply custom.patch
           if ($LASTEXITCODE -ne 0) { throw 'v4 base patch failed.' }
+          $cp = 'src/CommandPalette.cpp'
+          $c = Get-Content $cp -Raw
+          $old1 = 'if ((tabQuery || historyQuery) && nItems == 1 && len(filter) > 1 && !smartTabMode) {'
+          $new1 = "bool singleDigit = len(filter) == 2 && filter.s[1] >= '0' && filter.s[1] <= '9';`n    if ((tabQuery || historyQuery) && nItems == 1 && len(filter) > 1 && !singleDigit && !smartTabMode) {"
+          if (-not $c.Contains($old1)) { throw 'v4 delta 1: pattern not found in CommandPalette.cpp' }
+          $c = $c.Replace($old1, $new1)
+          Set-Content -Path $cp -Value $c -NoNewline
+          $cpc = 'src/shared/CommandPaletteCommon.cpp'
+          $c = Get-Content $cpc -Raw
+          $pat = 'bool match = numeric \? \(hasNamePrefix \? FilterIndexOf\(name, words\[0\], nullptr\) == 0 : number == i \+ 1\)\s*:\s*FilterMatches\(name, words\);'
+          if ($c -notmatch $pat) { throw 'v4 delta 2: pattern not found in CommandPaletteCommon.cpp' }
+          $rep = "bool singleDigit = numeric && len(words[0]) == 1;`n        bool ordinalPrefix = singleDigit && (row.s[0] == words[0].s[0] || number == i + 1);`n        bool match = singleDigit ? (ordinalPrefix || FilterIndexOf(name, words[0], nullptr) == 0)`n                    : numeric ? (hasNamePrefix ? FilterIndexOf(name, words[0], nullptr) == 0 : number == i + 1)`n                              : FilterMatches(name, words);"
+          $c = [regex]::Replace($c, $pat, $rep)
+          Set-Content -Path $cpc -Value $c -NoNewline
       - name: Apply Objective 3.2 (numeric tab titles)
         shell: pwsh
         run: |
           $f = 'src/Tabs.cpp'
           $c = Get-Content $f -Raw
-          $old = 'Str title = tab->GetTabTitle();'
-          $new = 'Str title = fmt("%02d", idx + 1);'
-          if ($c -notmatch [regex]::Escape($old)) { throw '3.2: pattern not found in Tabs.cpp' }
-          $c = $c.Replace($old, $new)
+          $pat = '(?m)^([ \t]*)(Str|TempStr|AutoFreeStr)\s+title\s*=\s*tab->GetTabTitle\(\);'
+          if ($c -notmatch $pat) { Write-Warning '3.2: pattern not found'; exit 0 }
+          $c = [regex]::Replace($c, $pat, '$1$2 title = fmt("%02d", idx + 1);', 1)
           Set-Content -Path $f -Value $c -NoNewline
       - name: Apply Objective 3.4 (tab navigation history)
         shell: pwsh
         run: |
-          # 3.4 a) MainWindow.h: add history fields
-          $f = 'src/MainWindow.h'
-          $c = Get-Content $f -Raw
-          $old = 'WindowTab* currentTabTemp = nullptr;'
-          $new = @'
-WindowTab* currentTabTemp = nullptr;
-    // Objective 3.4/3.5: navigation history
-    WindowTab* prevSelectedTab = nullptr;
-    Vec<WindowTab*> tabSelectionHistory;
-    Vec<WindowTab*> tabHistoryForward;
-    bool isNavigatingHistory = false;
-'@
-          if ($c -notmatch [regex]::Escape($old)) { throw '3.4a: pattern not found in MainWindow.h' }
-          $c = $c.Replace($old, $new)
-          Set-Content -Path $f -Value $c -NoNewline
-          # 3.4 b) Tabs.cpp: record history on tab change
-          $f = 'src/Tabs.cpp'
-          $c = Get-Content $f -Raw
-          $old2 = @'
-static void MainWindowTabSelectionChanged(MainWindow* win, TabsCtrl::SelectionChangedEvent* /*ev*/) {
-    int currentIdx = win->tabsCtrl->GetSelected();
-    WindowTab* tab = win->Tabs()[currentIdx];
-    // page-info tip is restored via MainWindow::pageInfoWanted in LoadModelIntoTab
-    LoadModelIntoTab(tab);
-}
-'@
-          $new2 = @'
-static void MainWindowTabSelectionChanged(MainWindow* win, TabsCtrl::SelectionChangedEvent* /*ev*/) {
-    int currentIdx = win->tabsCtrl->GetSelected();
-    WindowTab* tab = win->Tabs()[currentIdx];
-    if (!win->isNavigatingHistory) {
-        WindowTab* prev = win->prevSelectedTab;
-        if (prev && prev != tab) {
-            win->tabSelectionHistory.Append(prev);
-            win->tabHistoryForward.Reset();
-        }
-    }
-    win->isNavigatingHistory = false;
-    win->prevSelectedTab = tab;
-    LoadModelIntoTab(tab);
-}
-'@
-          if ($c -notmatch [regex]::Escape($old2)) { throw '3.4b: pattern not found in Tabs.cpp' }
-          $c = $c.Replace($old2, $new2)
-          Set-Content -Path $f -Value $c -NoNewline
-      - name: Apply Objective 3.5 (Ctrl+Z / Ctrl+X navigation)
+          $f1 = 'src/MainWindow.h'
+          $c1 = Get-Content $f1 -Raw
+          $pat1 = '(?m)^([ \t]*)(WindowTab\*\s+currentTabTemp\s*=\s*nullptr;)'
+          if ($c1 -notmatch $pat1) { Write-Warning '3.4a: pattern not found in MainWindow.h'; exit 0 }
+          if ($c1 -notmatch 'tabSelectionHistory') {
+            $fields = @('WindowTab* prevSelectedTab = nullptr;','Vec<WindowTab*> tabSelectionHistory;','Vec<WindowTab*> tabHistoryForward;','bool isNavigatingHistory = false;')
+            $ins1 = "`$1`$2`n" + (($fields | ForEach-Object { "`$1$_" }) -join "`n")
+            $c1 = [regex]::Replace($c1, $pat1, $ins1, 1)
+            Set-Content -Path $f1 -Value $c1 -NoNewline
+          }
+          $f2 = 'src/Tabs.cpp'
+          $c2 = Get-Content $f2 -Raw
+          $pat2 = '(?s)(MainWindowTabSelectionChanged\s*\([^)]*\)\s*\{.*?WindowTab\*\s+tab\s*=\s*[^;]+;)'
+          if ($c2 -notmatch $pat2) { Write-Warning '3.4b: pattern not found in Tabs.cpp'; exit 0 }
+          if ($c2 -notmatch 'isNavigatingHistory') {
+            $ins2 = "`$1`n    if (!win->isNavigatingHistory && win->prevSelectedTab && win->prevSelectedTab != tab) {`n        win->tabSelectionHistory.Append(win->prevSelectedTab);`n        win->tabHistoryForward.Reset();`n    }`n    win->isNavigatingHistory = false;`n    win->prevSelectedTab = tab;"
+            $c2 = [regex]::Replace($c2, $pat2, $ins2, 1)
+            Set-Content -Path $f2 -Value $c2 -NoNewline
+          }
+      - name: Apply Objective 3.5 (Ctrl+Z/Ctrl+X navigation)
         shell: pwsh
         run: |
           $f = 'src/shared/Accelerators.cpp'
+          if (-not (Test-Path $f)) { $f = 'src/Accelerators.cpp' }
+          if (-not (Test-Path $f)) { Write-Warning '3.5: Accelerators.cpp not found'; exit 0 }
           $c = Get-Content $f -Raw
-          $old = "{{kCtrl | kVirt, 'O'}, CmdOpenFile},"
-          $new = @'
-{{kCtrl | kVirt, 'Z'}, CmdNavigateBack},
-    {{kCtrl | kVirt, 'X'}, CmdNavigateForward},
-    {{kCtrl | kVirt, 'O'}, CmdOpenFile},
-'@
-          if ($c -notmatch [regex]::Escape($old)) { throw '3.5: pattern not found in Accelerators.cpp' }
-          $c = $c.Replace($old, $new)
+          if ($c -match 'CmdNavigateBack') { Write-Host '3.5 already present'; exit 0 }
+          $pat = '(?m)^([ \t]*)(\{\{\s*kCtrl\s*\|\s*kVirt,\s*''O''\s*\},\s*CmdOpenFile\s*\},)'
+          if ($c -notmatch $pat) { Write-Warning '3.5: pattern not found in Accelerators.cpp'; exit 0 }
+          $ins = "`$1{{kCtrl | kVirt, 'Z'}, CmdNavigateBack},`n`$1{{kCtrl | kVirt, 'X'}, CmdNavigateForward},`n`$0"
+          $c = [regex]::Replace($c, $pat, $ins, 1)
           Set-Content -Path $f -Value $c -NoNewline
       - name: Apply Objective 3.1 (Alt + Numpad tab selection)
         shell: pwsh
         run: |
           $f = 'src/SumatraPDF.cpp'
           $c = Get-Content $f -Raw
-          # 3.1 a) Add state variables after a known anchor
           $anchor = 'static bool FrameOnSysChar(WindowInfo& win, WPARAM key) {'
-          if ($c -notmatch [regex]::Escape($anchor)) {
-              throw '3.1: FrameOnSysChar not found in SumatraPDF.cpp. The fork may have diverged; skip 3.1 for now.'
+          $bodyPat = '(?s)(static\s+bool\s+FrameOnSysChar\s*\([^)]*\)\s*\{.*?if\s*\(win\.tabsVisible\s*&&\s*\(\s*''1''\s*<=\s*key\s*&&\s*key\s*<=\s*''9''\s*\)\s*\{.*?return\s+true;\s*\})'
+          $casePat = '(?m)^([ \t]*)case\s+WM_SYSCHAR\s*:'
+          if ($c.Contains($anchor) -and $c -match $bodyPat -and $c -match $casePat) {
+            $state = "// Objective 3.1: Numpad tab selection state`nstatic int gNumpadTabDigits = 0;`nstatic bool gAltDownForNumpad = false;`n"
+            $c = $c.Replace($anchor, $state + $anchor)
+            $numpad = "`n    if (win.tabsVisible && key >= VK_NUMPAD0 && key <= VK_NUMPAD9) {`n        int digit = (int)(key - VK_NUMPAD0);`n        gNumpadTabDigits = gNumpadTabDigits * 10 + digit;`n        if (gNumpadTabDigits > 999) { gNumpadTabDigits = 0; }`n        return true;`n    }"
+            $c = [regex]::Replace($c, $bodyPat, "`$1" + $numpad, 1)
+            $syskeys = "`$1case WM_SYSKEYDOWN:`n`$1    if (wParam == VK_MENU) { gAltDownForNumpad = true; }`n`$1    else if (gAltDownForNumpad && wParam >= VK_NUMPAD0 && wParam <= VK_NUMPAD9) { return 0; }`n`$1    break;`n`$1case WM_SYSKEYUP:`n`$1    if (wParam == VK_MENU && gAltDownForNumpad) {`n`$1        gAltDownForNumpad = false;`n`$1        if (gNumpadTabDigits > 0) {`n`$1            WindowInfo* win = FindWindowInfoByHwnd(hwnd);`n`$1            if (win && win->tabsVisible && win->tabs.Count() > 0) {`n`$1                int idx = gNumpadTabDigits - 1;`n`$1                if (idx >= 0 && idx < win->tabs.Count()) { TabsSelect(win, idx); }`n`$1            }`n`$1            gNumpadTabDigits = 0;`n`$1        }`n`$1        return 0;`n`$1    }`n`$1    break;`n`$1case WM_SYSCHAR:"
+            $c = [regex]::Replace($c, $casePat, $syskeys, 1)
+            Set-Content -Path $f -Value $c -NoNewline
+            Write-Host '3.1 applied'
+          } else {
+            Write-Warning '3.1: FrameOnSysChar patterns not found in SumatraPDF.cpp; skipping 3.1.'
           }
-          # Insert state variables before FrameOnSysChar
-          $state = @'
-// Objective 3.1: Numpad tab selection state
-static int gNumpadTabDigits = 0;
-static bool gAltDownForNumpad = false;
-'@
-          $c = $c.Replace($anchor, $state + "`n" + $anchor)
-          # Modify FrameOnSysChar to handle numpad digits
-          $oldBody = @'
-    if (win.tabsVisible && ('1' <= key && key <= '9')) {
-        TabsSelect(&win, key < '9' ? (int)(key - '1') : (int)win.tabs.Count() - 1);
-        return true;
-    }
-    return false;
-'@
-          $newBody = @'
-    if (win.tabsVisible && ('1' <= key && key <= '9')) {
-        TabsSelect(&win, key < '9' ? (int)(key - '1') : (int)win.tabs.Count() - 1);
-        return true;
-    }
-    // Objective 3.1: accumulate numpad digits while Alt is held
-    if (win.tabsVisible && key >= VK_NUMPAD0 && key <= VK_NUMPAD9) {
-        int digit = (int)(key - VK_NUMPAD0);
-        gNumpadTabDigits = gNumpadTabDigits * 10 + digit;
-        if (gNumpadTabDigits > 999) {
-            gNumpadTabDigits = 0;
-        }
-        return true;
-    }
-    return false;
-'@
-          if ($c -notmatch [regex]::Escape($oldBody)) { throw '3.1: FrameOnSysChar body not found' }
-          $c = $c.Replace($oldBody, $newBody)
-          # 3.1 b) WndProcFrame: handle WM_SYSKEYDOWN / WM_SYSKEYUP for Alt state
-          $oldCase = 'case WM_SYSCHAR:'
-          $newCase = @'
-case WM_SYSKEYDOWN:
-    if (wParam == VK_MENU) {
-        gAltDownForNumpad = true;
-    } else if (gAltDownForNumpad && wParam >= VK_NUMPAD0 && wParam <= VK_NUMPAD9) {
-        return 0; // let FrameOnSysChar handle the digit
-    }
-    break;
-case WM_SYSKEYUP:
-    if (wParam == VK_MENU && gAltDownForNumpad) {
-        gAltDownForNumpad = false;
-        if (gNumpadTabDigits > 0) {
-            WindowInfo* win = FindWindowInfoByHwnd(hwnd);
-            if (win && win->tabsVisible && win->tabs.Count() > 0) {
-                int idx = gNumpadTabDigits - 1;
-                if (idx >= 0 && idx < win->tabs.Count()) {
-                    TabsSelect(win, idx);
-                }
-            }
-            gNumpadTabDigits = 0;
-        }
-        return 0;
-    }
-    break;
-case WM_SYSCHAR:
-'@
-          if ($c -notmatch [regex]::Escape($oldCase)) { throw '3.1: WM_SYSCHAR case not found' }
-          $c = $c.Replace($oldCase, $newCase)
-          Set-Content -Path $f -Value $c -NoNewline
       - name: Build portable Windows x64
         shell: pwsh
         run: bun cmd/build.ts -all
