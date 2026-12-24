@@ -1,4 +1,4 @@
-name: SumatraPDF Custom Portable v23 (tab numbers auto-refresh + Ctrl+Z/Ctrl+X tab history)
+name: SumatraPDF Custom Portable v24 (tab numbers auto-refresh + Ctrl+Z/Ctrl+X tab history fixed)
 on:
   workflow_dispatch:
 permissions:
@@ -102,7 +102,7 @@ jobs:
           $rep = "bool singleDigit = numeric && len(words[0]) == 1;`n        bool ordinalPrefix = singleDigit && (row.s[0] == words[0].s[0] || number == i + 1);`n        bool match = singleDigit ? (ordinalPrefix || FilterIndexOf(name, words[0], nullptr) == 0)`n                    : numeric ? (hasNamePrefix ? FilterIndexOf(name, words[0], nullptr) == 0 : number == i + 1)`n                              : FilterMatches(name, words);"
           $c = [regex]::Replace($c, $pat, $rep)
           Set-Content -Path $cpc -Value $c -NoNewline
-      - name: Apply Objective 3.2 + 3.4 (numeric titles, auto-refresh, tab history)
+      - name: Apply Objective 3.2 + 3.4 (numeric titles, auto-refresh, pointer tab history)
         shell: pwsh
         run: |
           $f = 'src/Tabs.cpp'
@@ -127,26 +127,13 @@ jobs:
             if ($endBrace -lt 0) { throw 'UpdateTabTitle closing brace not found' }
             $helperLines = @(
               '',
-              'static int gNextTabHistoryId = 1;',
               'static void RefreshAllTabTitles(MainWindow* win) {',
               '    if (!win) { return; }',
               '    int n = len(win->Tabs());',
               '    for (int i = 0; i < n; i++) {',
               '        WindowTab* t = win->Tabs()[i];',
-              '        if (t) {',
-              '            if (t->historyId == 0) { t->historyId = gNextTabHistoryId++; }',
-              '            UpdateTabTitle(t);',
-              '        }',
+              '        if (t) { UpdateTabTitle(t); }',
               '    }',
-              '}',
-              'static WindowTab* FindTabByHistoryId(MainWindow* win, int id) {',
-              '    if (!win || id == 0) { return nullptr; }',
-              '    int n = len(win->Tabs());',
-              '    for (int i = 0; i < n; i++) {',
-              '        WindowTab* t = win->Tabs()[i];',
-              '        if (t && t->historyId == id) { return t; }',
-              '    }',
-              '    return nullptr;',
               '}',
               'static int FindTabIndexByPtr(MainWindow* win, WindowTab* target) {',
               '    if (!win || !target) { return -1; }',
@@ -158,33 +145,31 @@ jobs:
               '}',
               'void TabHistoryGoBack(MainWindow* win) {',
               '    if (!win) { return; }',
-              '    while (!win->myTabHistoryIds.empty()) {',
-              '        int id = win->myTabHistoryIds.back();',
-              '        win->myTabHistoryIds.pop_back();',
-              '        WindowTab* target = FindTabByHistoryId(win, id);',
-              '        if (!target) { continue; }',
-              '        if (win->prevSelectedTabId != 0 && win->prevSelectedTabId != id) {',
-              '            win->myTabForwardIds.push_back(win->prevSelectedTabId);',
+              '    while (!win->myTabHistoryPtrs.empty()) {',
+              '        WindowTab* target = win->myTabHistoryPtrs.back();',
+              '        win->myTabHistoryPtrs.pop_back();',
+              '        int idx = FindTabIndexByPtr(win, target);',
+              '        if (idx < 0) { continue; }',
+              '        if (win->prevSelectedTabPtr && win->prevSelectedTabPtr != target) {',
+              '            win->myTabForwardPtrs.push_back(win->prevSelectedTabPtr);',
               '        }',
               '        win->isNavigatingHistory = true;',
-              '        int idx = FindTabIndexByPtr(win, target);',
-              '        if (idx >= 0) { TabsSelect(win, idx); } else { win->isNavigatingHistory = false; }',
+              '        TabsSelect(win, idx);',
               '        return;',
               '    }',
               '}',
               'void TabHistoryGoForward(MainWindow* win) {',
               '    if (!win) { return; }',
-              '    while (!win->myTabForwardIds.empty()) {',
-              '        int id = win->myTabForwardIds.back();',
-              '        win->myTabForwardIds.pop_back();',
-              '        WindowTab* target = FindTabByHistoryId(win, id);',
-              '        if (!target) { continue; }',
-              '        if (win->prevSelectedTabId != 0 && win->prevSelectedTabId != id) {',
-              '            win->myTabHistoryIds.push_back(win->prevSelectedTabId);',
+              '    while (!win->myTabForwardPtrs.empty()) {',
+              '        WindowTab* target = win->myTabForwardPtrs.back();',
+              '        win->myTabForwardPtrs.pop_back();',
+              '        int idx = FindTabIndexByPtr(win, target);',
+              '        if (idx < 0) { continue; }',
+              '        if (win->prevSelectedTabPtr && win->prevSelectedTabPtr != target) {',
+              '            win->myTabHistoryPtrs.push_back(win->prevSelectedTabPtr);',
               '        }',
               '        win->isNavigatingHistory = true;',
-              '        int idx = FindTabIndexByPtr(win, target);',
-              '        if (idx >= 0) { TabsSelect(win, idx); } else { win->isNavigatingHistory = false; }',
+              '        TabsSelect(win, idx);',
               '        return;',
               '    }',
               '}',
@@ -192,7 +177,7 @@ jobs:
             )
             $helper = $helperLines -join "`n"
             $c = $c.Insert($endBrace + 1, $helper)
-            Write-Host 'RefreshAllTabTitles + history helpers inserted'
+            Write-Host 'RefreshAllTabTitles + pointer history helpers inserted'
           }
           $selPat = '(?s)(static\s+void\s+MainWindowTabSelectionChanged\s*\([^)]*\)\s*\{).*?(LoadModelIntoTab\(tab\);)'
           $selMatch = [regex]::Match($c, $selPat)
@@ -201,20 +186,19 @@ jobs:
             $loadPart = $selMatch.Groups[2].Value
             $newBodyLines = @(
               '    int currentIdx = win->tabsCtrl->GetSelected();',
-              '    WindowTab* tab = win->Tabs()[currentIdx];',
+              '    WindowTab* tab = (currentIdx >= 0 && currentIdx < len(win->Tabs())) ? win->Tabs()[currentIdx] : nullptr;',
               '    RefreshAllTabTitles(win);',
-              '    int currId = tab ? tab->historyId : 0;',
-              '    if (!win->isNavigatingHistory && win->prevSelectedTabId != 0 && win->prevSelectedTabId != currId) {',
-              '        win->myTabHistoryIds.push_back(win->prevSelectedTabId);',
-              '        win->myTabForwardIds.clear();',
+              '    if (!win->isNavigatingHistory && win->prevSelectedTabPtr && win->prevSelectedTabPtr != tab) {',
+              '        win->myTabHistoryPtrs.push_back(win->prevSelectedTabPtr);',
+              '        win->myTabForwardPtrs.clear();',
               '    }',
               '    win->isNavigatingHistory = false;',
-              '    win->prevSelectedTabId = currId;',
+              '    win->prevSelectedTabPtr = tab;',
               '    ' + $loadPart
             )
             $newBody = $newBodyLines -join "`n"
             $c = $c.Substring(0, $selMatch.Index) + $sigPart + "`n" + $newBody + $c.Substring($selMatch.Index + $selMatch.Length)
-            Write-Host 'MainWindowTabSelectionChanged replaced (ID-based history + refresh)'
+            Write-Host 'MainWindowTabSelectionChanged replaced (pointer history + refresh)'
           } else {
             Write-Warning 'MainWindowTabSelectionChanged pattern not found in Tabs.cpp'
           }
@@ -281,7 +265,7 @@ jobs:
             }
           }
           Set-Content -Path $f -Value $c -NoNewline
-      - name: Apply Objective 3.4a (MainWindow fields + WindowTab historyId)
+      - name: Apply Objective 3.4a (MainWindow pointer history fields)
         shell: pwsh
         run: |
           $f1 = 'src/MainWindow.h'
@@ -289,54 +273,27 @@ jobs:
           if ($c1 -notmatch '#include\s*<vector>') {
             $c1 = "#include <vector>`n" + $c1
           }
-          if ($c1 -match 'myTabHistoryIds') {
-            Write-Host 'MainWindow.h fields already present'
+          if ($c1 -match 'myTabHistoryPtrs') {
+            Write-Host 'MainWindow.h pointer fields already present'
           } else {
             $pat1 = '(?m)^([ \t]*)(WindowTab\*\s+currentTabTemp\s*=\s*nullptr;.*)$'
             $m1 = [regex]::Match($c1, $pat1)
             if ($m1.Success) {
               $indent = $m1.Groups[1].Value
               $fields = @(
-                'int prevSelectedTabId = 0;',
-                'std::vector<int> myTabHistoryIds;',
-                'std::vector<int> myTabForwardIds;',
+                'WindowTab* prevSelectedTabPtr = nullptr;',
+                'std::vector<WindowTab*> myTabHistoryPtrs;',
+                'std::vector<WindowTab*> myTabForwardPtrs;',
                 'bool isNavigatingHistory = false;'
               )
               $insert = "`n" + (($fields | ForEach-Object { "$indent$_" }) -join "`n")
               $c1 = $c1.Substring(0, $m1.Index) + $m1.Value + $insert + $c1.Substring($m1.Index + $m1.Length)
               Set-Content -Path $f1 -Value $c1 -NoNewline
-              Write-Host 'MainWindow.h fields inserted'
+              Write-Host 'MainWindow.h pointer fields inserted'
             } else {
               throw 'MainWindow.h: currentTabTemp line not found'
             }
           }
-          $found = $false
-          $allFiles = Get-ChildItem -Path src -Recurse -Include *.h,*.cpp
-          foreach ($file in $allFiles) {
-            $t = Get-Content $file.FullName -Raw
-            $m = [regex]::Match($t, '(struct|class)\s+WindowTab\b[^{]*\{')
-            if ($m.Success) {
-              if ($t -notmatch 'historyId') {
-                $insertPos = $m.Index + $m.Length
-                $isClass = ($m.Groups[1].Value -eq 'class')
-                if ($isClass) {
-                  $pub = $t.IndexOf('public:', $insertPos)
-                  if ($pub -ge 0 -and $pub -lt ($insertPos + 2000)) {
-                    $insertPos = $pub + 7
-                  }
-                }
-                $t = $t.Insert($insertPos, "`n    int historyId = 0;`n")
-                Set-Content -Path $file.FullName -Value $t -NoNewline
-                Write-Host "historyId inserted in $($file.Name)"
-                $found = $true
-              } else {
-                Write-Host "historyId already present in $($file.Name)"
-                $found = $true
-              }
-              break
-            }
-          }
-          if (-not $found) { throw 'WindowTab struct/class not found in src' }
       - name: Declare history functions in header
         shell: pwsh
         run: |
@@ -419,7 +376,7 @@ jobs:
       - name: Upload portable executable
         uses: actions/upload-artifact@v4
         with:
-          name: SumatraPDF-Custom-Portable-v20
+          name: SumatraPDF-Custom-Portable-v21
           path: out/rel64/SumatraPDF-static.exe
           if-no-files-found: error
           retention-days: 7
