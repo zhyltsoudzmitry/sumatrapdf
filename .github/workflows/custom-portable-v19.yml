@@ -1,4 +1,4 @@
-name: SumatraPDF Custom Portable v19 (Objective 3 + refresh + numpad last-wparam)
+name: SumatraPDF Custom Portable v20 (Objective 3 + refresh + numpad fix)
 on:
   workflow_dispatch:
 permissions:
@@ -249,7 +249,8 @@ jobs:
             exit 0
           }
           $wp = $allWp[$allWp.Count - 1].Groups[1].Value
-          Write-Host "3.1 detected enclosing WPARAM parameter name: $wp (candidates: $($allWp | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique -join ', '))"
+          $cand = (($allWp | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique) -join ', ')
+          Write-Host "3.1 detected enclosing WPARAM parameter name: $wp (candidates: $cand)"
 
           if ($c -notmatch 'gNumpadTabDigits') {
             $lastInclude = [regex]::Matches($c, '(?m)^#include[^\n]*$') | Select-Object -Last 1
@@ -300,7 +301,7 @@ jobs:
       - name: Upload portable executable
         uses: actions/upload-artifact@v4
         with:
-          name: SumatraPDF-Custom-Portable-v17
+          name: SumatraPDF-Custom-Portable-v18
           path: out/rel64/SumatraPDF-static.exe
           if-no-files-found: error
           retention-days: 7
