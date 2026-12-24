@@ -1,4 +1,4 @@
-name: SumatraPDF Custom Portable v22 (Ctrl+Alt+Numpad tab selection)
+name: SumatraPDF Custom Portable v23 (tab numbers auto-refresh + Ctrl+Z/Ctrl+X tab history)
 on:
   workflow_dispatch:
 permissions:
@@ -102,7 +102,7 @@ jobs:
           $rep = "bool singleDigit = numeric && len(words[0]) == 1;`n        bool ordinalPrefix = singleDigit && (row.s[0] == words[0].s[0] || number == i + 1);`n        bool match = singleDigit ? (ordinalPrefix || FilterIndexOf(name, words[0], nullptr) == 0)`n                    : numeric ? (hasNamePrefix ? FilterIndexOf(name, words[0], nullptr) == 0 : number == i + 1)`n                              : FilterMatches(name, words);"
           $c = [regex]::Replace($c, $pat, $rep)
           Set-Content -Path $cpc -Value $c -NoNewline
-      - name: Apply Objective 3.2 (numeric tab titles + refresh on change)
+      - name: Apply Objective 3.2 + 3.4 (numeric titles, auto-refresh, tab history)
         shell: pwsh
         run: |
           $f = 'src/Tabs.cpp'
@@ -127,23 +127,100 @@ jobs:
             if ($endBrace -lt 0) { throw 'UpdateTabTitle closing brace not found' }
             $helperLines = @(
               '',
+              'static int gNextTabHistoryId = 1;',
               'static void RefreshAllTabTitles(MainWindow* win) {',
               '    if (!win) { return; }',
               '    int n = len(win->Tabs());',
               '    for (int i = 0; i < n; i++) {',
               '        WindowTab* t = win->Tabs()[i];',
-              '        if (t) { UpdateTabTitle(t); }',
+              '        if (t) {',
+              '            if (t->historyId == 0) { t->historyId = gNextTabHistoryId++; }',
+              '            UpdateTabTitle(t);',
+              '        }',
+              '    }',
+              '}',
+              'static WindowTab* FindTabByHistoryId(MainWindow* win, int id) {',
+              '    if (!win || id == 0) { return nullptr; }',
+              '    int n = len(win->Tabs());',
+              '    for (int i = 0; i < n; i++) {',
+              '        WindowTab* t = win->Tabs()[i];',
+              '        if (t && t->historyId == id) { return t; }',
+              '    }',
+              '    return nullptr;',
+              '}',
+              'static int FindTabIndexByPtr(MainWindow* win, WindowTab* target) {',
+              '    if (!win || !target) { return -1; }',
+              '    int n = len(win->Tabs());',
+              '    for (int i = 0; i < n; i++) {',
+              '        if (win->Tabs()[i] == target) { return i; }',
+              '    }',
+              '    return -1;',
+              '}',
+              'void TabHistoryGoBack(MainWindow* win) {',
+              '    if (!win) { return; }',
+              '    while (!win->myTabHistoryIds.empty()) {',
+              '        int id = win->myTabHistoryIds.back();',
+              '        win->myTabHistoryIds.pop_back();',
+              '        WindowTab* target = FindTabByHistoryId(win, id);',
+              '        if (!target) { continue; }',
+              '        if (win->prevSelectedTabId != 0 && win->prevSelectedTabId != id) {',
+              '            win->myTabForwardIds.push_back(win->prevSelectedTabId);',
+              '        }',
+              '        win->isNavigatingHistory = true;',
+              '        int idx = FindTabIndexByPtr(win, target);',
+              '        if (idx >= 0) { TabsSelect(win, idx); } else { win->isNavigatingHistory = false; }',
+              '        return;',
+              '    }',
+              '}',
+              'void TabHistoryGoForward(MainWindow* win) {',
+              '    if (!win) { return; }',
+              '    while (!win->myTabForwardIds.empty()) {',
+              '        int id = win->myTabForwardIds.back();',
+              '        win->myTabForwardIds.pop_back();',
+              '        WindowTab* target = FindTabByHistoryId(win, id);',
+              '        if (!target) { continue; }',
+              '        if (win->prevSelectedTabId != 0 && win->prevSelectedTabId != id) {',
+              '            win->myTabHistoryIds.push_back(win->prevSelectedTabId);',
+              '        }',
+              '        win->isNavigatingHistory = true;',
+              '        int idx = FindTabIndexByPtr(win, target);',
+              '        if (idx >= 0) { TabsSelect(win, idx); } else { win->isNavigatingHistory = false; }',
+              '        return;',
               '    }',
               '}',
               ''
             )
             $helper = $helperLines -join "`n"
             $c = $c.Insert($endBrace + 1, $helper)
-            Write-Host 'RefreshAllTabTitles helper inserted'
+            Write-Host 'RefreshAllTabTitles + history helpers inserted'
           }
-          $c = [regex]::Replace($c, '(?s)(static\s+void\s+MainWindowTabSelectionChanged\s*\([^)]*\)\s*\{.*?)(LoadModelIntoTab\(tab\);)', "`$1RefreshAllTabTitles(win);`n    `$2", 1)
-          $hookedAny = $false
-          foreach ($fn in @('RemoveTab', 'TabsRemove', 'TabsClose', 'CloseTab', 'SwapTabs', 'TabsSwap', 'MoveTab', 'TabsMove', 'TabsOnMove', 'TabsOnDrag')) {
+          $selPat = '(?s)(static\s+void\s+MainWindowTabSelectionChanged\s*\([^)]*\)\s*\{).*?(LoadModelIntoTab\(tab\);)'
+          $selMatch = [regex]::Match($c, $selPat)
+          if ($selMatch.Success) {
+            $sigPart = $selMatch.Groups[1].Value
+            $loadPart = $selMatch.Groups[2].Value
+            $newBodyLines = @(
+              '    int currentIdx = win->tabsCtrl->GetSelected();',
+              '    WindowTab* tab = win->Tabs()[currentIdx];',
+              '    RefreshAllTabTitles(win);',
+              '    int currId = tab ? tab->historyId : 0;',
+              '    if (!win->isNavigatingHistory && win->prevSelectedTabId != 0 && win->prevSelectedTabId != currId) {',
+              '        win->myTabHistoryIds.push_back(win->prevSelectedTabId);',
+              '        win->myTabForwardIds.clear();',
+              '    }',
+              '    win->isNavigatingHistory = false;',
+              '    win->prevSelectedTabId = currId;',
+              '    ' + $loadPart
+            )
+            $newBody = $newBodyLines -join "`n"
+            $c = $c.Substring(0, $selMatch.Index) + $sigPart + "`n" + $newBody + $c.Substring($selMatch.Index + $selMatch.Length)
+            Write-Host 'MainWindowTabSelectionChanged replaced (ID-based history + refresh)'
+          } else {
+            Write-Warning 'MainWindowTabSelectionChanged pattern not found in Tabs.cpp'
+          }
+          $insertPoints = @()
+          $fnNames = @('RemoveTab','TabsRemove','TabsClose','CloseTab','SwapTabs','TabsSwap','MoveTab','TabsMove','TabsOnMove','TabsOnDrag','AddTab','TabsAppend','AppendTab','OpenFileInNewTab','TabsInsert','TabsOnDrop','DragTab','OnTabDrag')
+          foreach ($fn in $fnNames) {
             $m = [regex]::Match($c, "(?m)^[^\n]*\b$fn\s*\(([^)]*)\)[^{]*\{")
             if ($m.Success) {
               $sig = $m.Groups[1].Value
@@ -154,20 +231,57 @@ jobs:
                 elseif ($c[$i] -eq '}') { $d--; if ($d -eq 0) { $eb = $i; break } }
               }
               if ($eb -gt 0) {
-                if ($sig -match 'MainWindow\s*\*\s*win') {
-                  $c = $c.Insert($eb, "`n    RefreshAllTabTitles(win);`n")
-                  $hookedAny = $true
-                } elseif ($sig -match 'WindowTab\s*\*\s*tab') {
-                  $c = $c.Insert($eb, "`n    if (tab && tab->win) { RefreshAllTabTitles(tab->win); }`n")
-                  $hookedAny = $true
+                $body = $c.Substring($sb, $eb - $sb)
+                if ($body -notmatch 'RefreshAllTabTitles' -and $body -notmatch 'UpdateTabTitle') {
+                  $wm = [regex]::Match($sig, 'MainWindow\s*\*\s*([A-Za-z_][A-Za-z0-9_]*)')
+                  $tm = [regex]::Match($sig, 'WindowTab\s*\*\s*([A-Za-z_][A-Za-z0-9_]*)')
+                  if ($wm.Success) {
+                    $insertPoints += [pscustomobject]@{ Pos = $eb; Text = "    RefreshAllTabTitles($($wm.Groups[1].Value));`n" }
+                  } elseif ($tm.Success) {
+                    $insertPoints += [pscustomobject]@{ Pos = $eb; Text = "    if ($($tm.Groups[1].Value) && $($tm.Groups[1].Value)->win) { RefreshAllTabTitles($($tm.Groups[1].Value)->win); }`n" }
+                  }
                 }
-                if ($hookedAny) { Write-Host "RefreshAllTabTitles hooked in $fn"; break }
               }
             }
           }
-          if (-not $hookedAny) { Write-Warning 'No remove/swap function matched for RefreshAllTabTitles hook' }
+          foreach ($kw in @('TabCtrl_InsertItem','TabCtrl_DeleteItem')) {
+            $ms = [regex]::Matches($c, [regex]::Escape($kw))
+            foreach ($mm in $ms) {
+              $before = $c.Substring(0, $mm.Index)
+              $fm = [regex]::Matches($before, '(?m)^(?:static\s+)?[A-Za-z_][A-Za-z0-9_:<>*\s&]*\b([A-Za-z_][A-Za-z0-9_]*)\s*\(([^;{}]*)\)\s*\{')
+              if ($fm.Count -gt 0) {
+                $last = $fm[$fm.Count-1]
+                $sig = $last.Groups[2].Value
+                $bracePos = $last.Index + $last.Length - 1
+                $depth = 0; $endBrace = -1
+                for ($i = $bracePos; $i -lt $c.Length; $i++) {
+                  if ($c[$i] -eq '{') { $depth++ }
+                  elseif ($c[$i] -eq '}') { $depth--; if ($depth -eq 0) { $endBrace = $i; break } }
+                }
+                if ($endBrace -gt 0) {
+                  $body = $c.Substring($bracePos, $endBrace - $bracePos)
+                  if ($body -notmatch 'RefreshAllTabTitles' -and $body -notmatch 'UpdateTabTitle') {
+                    $wm = [regex]::Match($sig, 'MainWindow\s*\*\s*([A-Za-z_][A-Za-z0-9_]*)')
+                    $tm = [regex]::Match($sig, 'WindowTab\s*\*\s*([A-Za-z_][A-Za-z0-9_]*)')
+                    if ($wm.Success) {
+                      $insertPoints += [pscustomobject]@{ Pos = $endBrace; Text = "    RefreshAllTabTitles($($wm.Groups[1].Value));`n" }
+                    } elseif ($tm.Success) {
+                      $insertPoints += [pscustomobject]@{ Pos = $endBrace; Text = "    if ($($tm.Groups[1].Value) && $($tm.Groups[1].Value)->win) { RefreshAllTabTitles($($tm.Groups[1].Value)->win); }`n" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+          $seen = @{}
+          foreach ($ip in ($insertPoints | Sort-Object Pos -Descending)) {
+            if (-not $seen.ContainsKey($ip.Pos)) {
+              $seen[$ip.Pos] = 1
+              $c = $c.Insert($ip.Pos, $ip.Text)
+            }
+          }
           Set-Content -Path $f -Value $c -NoNewline
-      - name: Apply Objective 3.4 (tab navigation history with std::vector)
+      - name: Apply Objective 3.4a (MainWindow fields + WindowTab historyId)
         shell: pwsh
         run: |
           $f1 = 'src/MainWindow.h'
@@ -175,131 +289,137 @@ jobs:
           if ($c1 -notmatch '#include\s*<vector>') {
             $c1 = "#include <vector>`n" + $c1
           }
-          if ($c1 -match 'myTabSelectionHistory') {
-            Write-Host '3.4a already present in MainWindow.h'
+          if ($c1 -match 'myTabHistoryIds') {
+            Write-Host 'MainWindow.h fields already present'
           } else {
             $pat1 = '(?m)^([ \t]*)(WindowTab\*\s+currentTabTemp\s*=\s*nullptr;.*)$'
-            if ($c1 -match $pat1) {
-              $indent = $Matches[1]
+            $m1 = [regex]::Match($c1, $pat1)
+            if ($m1.Success) {
+              $indent = $m1.Groups[1].Value
               $fields = @(
-                'WindowTab* prevSelectedTab = nullptr;',
-                'std::vector<WindowTab*> myTabSelectionHistory;',
-                'std::vector<WindowTab*> myTabHistoryForward;',
+                'int prevSelectedTabId = 0;',
+                'std::vector<int> myTabHistoryIds;',
+                'std::vector<int> myTabForwardIds;',
                 'bool isNavigatingHistory = false;'
               )
               $insert = "`n" + (($fields | ForEach-Object { "$indent$_" }) -join "`n")
-              $c1 = [regex]::Replace($c1, $pat1, "`$1`$2$insert", 1)
+              $c1 = $c1.Substring(0, $m1.Index) + $m1.Value + $insert + $c1.Substring($m1.Index + $m1.Length)
               Set-Content -Path $f1 -Value $c1 -NoNewline
-              Write-Host '3.4a inserted in MainWindow.h'
+              Write-Host 'MainWindow.h fields inserted'
             } else {
-              Write-Warning '3.4a: currentTabTemp line not found in MainWindow.h'
+              throw 'MainWindow.h: currentTabTemp line not found'
             }
           }
-          $f2 = 'src/Tabs.cpp'
-          $c2 = Get-Content $f2 -Raw
-          if ($c2 -match 'isNavigatingHistory') {
-            Write-Host '3.4b already present in Tabs.cpp'
-          } else {
-            $pat2 = '(?s)(MainWindowTabSelectionChanged\s*\([^)]*\)\s*\{.*?WindowTab\*\s+tab\s*=\s*[^;]+;)'
-            if ($c2 -match $pat2) {
-              $ins2 = "`$1`n    if (!win->isNavigatingHistory && win->prevSelectedTab && win->prevSelectedTab != tab) {`n        win->myTabSelectionHistory.push_back(win->prevSelectedTab);`n        win->myTabHistoryForward.clear();`n    }`n    win->isNavigatingHistory = false;`n    win->prevSelectedTab = tab;"
-              $c2 = [regex]::Replace($c2, $pat2, $ins2, 1)
-              Set-Content -Path $f2 -Value $c2 -NoNewline
-              Write-Host '3.4b applied in Tabs.cpp'
-            } else {
-              Write-Warning '3.4b: pattern not found in Tabs.cpp'
+          $found = $false
+          $allFiles = Get-ChildItem -Path src -Recurse -Include *.h,*.cpp
+          foreach ($file in $allFiles) {
+            $t = Get-Content $file.FullName -Raw
+            $m = [regex]::Match($t, '(struct|class)\s+WindowTab\b[^{]*\{')
+            if ($m.Success) {
+              if ($t -notmatch 'historyId') {
+                $insertPos = $m.Index + $m.Length
+                $isClass = ($m.Groups[1].Value -eq 'class')
+                if ($isClass) {
+                  $pub = $t.IndexOf('public:', $insertPos)
+                  if ($pub -ge 0 -and $pub -lt ($insertPos + 2000)) {
+                    $insertPos = $pub + 7
+                  }
+                }
+                $t = $t.Insert($insertPos, "`n    int historyId = 0;`n")
+                Set-Content -Path $file.FullName -Value $t -NoNewline
+                Write-Host "historyId inserted in $($file.Name)"
+                $found = $true
+              } else {
+                Write-Host "historyId already present in $($file.Name)"
+                $found = $true
+              }
+              break
             }
           }
-      - name: Apply Objective 3.5 (Ctrl+Z/Ctrl+X navigation)
+          if (-not $found) { throw 'WindowTab struct/class not found in src' }
+      - name: Declare history functions in header
         shell: pwsh
         run: |
-          $f = 'src/shared/Accelerators.cpp'
-          if (-not (Test-Path $f)) { $f = 'src/Accelerators.cpp' }
-          if (-not (Test-Path $f)) { Write-Warning '3.5: Accelerators.cpp not found'; exit 0 }
-          $c = Get-Content $f -Raw
-          if ($c -match 'CmdNavigateBack') {
-            Write-Host '3.5 skipped: CmdNavigateBack already mapped'
-          } else {
-            $pat = '(?m)^([ \t]*)(\{\{\s*kCtrl\s*\|\s*kVirt,\s*''O''\s*\},\s*CmdOpenFile\s*\},)'
-            if ($c -match $pat) {
-              $ins = "`$1{{kCtrl | kVirt, 'Z'}, CmdNavigateBack},`n`$1{{kCtrl | kVirt, 'X'}, CmdNavigateForward},`n`$0"
-              $c = [regex]::Replace($c, $pat, $ins, 1)
-              Set-Content -Path $f -Value $c -NoNewline
-              Write-Host '3.5 applied'
-            } else {
-              Write-Warning '3.5: pattern not found'
+          $headers = Get-ChildItem -Path src -Recurse -Filter *.h
+          $done = $false
+          foreach ($h in $headers) {
+            $t = Get-Content $h.FullName -Raw
+            $m = [regex]::Match($t, '(?m)^[^\n]*\bTabsSelect\s*\([^\n]*$')
+            if ($m.Success) {
+              if ($t -notmatch 'TabHistoryGoBack') {
+                $decl = "`nvoid TabHistoryGoBack(MainWindow* win);`nvoid TabHistoryGoForward(MainWindow* win);`n"
+                $t = $t.Insert($m.Index + $m.Length, $decl)
+                Set-Content -Path $h.FullName -Value $t -NoNewline
+                Write-Host "Declarations inserted in $($h.Name)"
+              } else {
+                Write-Host "Declarations already present in $($h.Name)"
+              }
+              $done = $true
+              break
             }
           }
-      - name: Apply Objective 3.1 (Ctrl+Alt + Numpad tab selection)
+          if (-not $done) { throw 'Header with TabsSelect declaration not found' }
+      - name: Apply Objective 3.5 (Ctrl+Z/Ctrl+X intercept in WndProcFrame)
         shell: pwsh
         run: |
           $f = 'src/SumatraPDF.cpp'
-          if (-not (Test-Path $f)) {
-            $hit = Get-ChildItem -Path src -Recurse -Filter *.cpp | Select-String -Pattern 'WndProcFrame' | Select-Object -First 1
-            if ($hit) { $f = $hit.Path } else { Write-Warning '3.1 skipped: SumatraPDF.cpp not found'; exit 0 }
-          }
+          if (-not (Test-Path $f)) { throw 'src/SumatraPDF.cpp not found' }
           $c = Get-Content $f -Raw
           $caseMatch = [regex]::Match($c, '(?m)^[ \t]*case\s+WM_SYSCHAR\s*:')
-          if (-not $caseMatch.Success) { Write-Warning '3.1 skipped: no case WM_SYSCHAR'; exit 0 }
-
+          if (-not $caseMatch.Success) { throw 'WM_SYSCHAR not found in SumatraPDF.cpp' }
           $before = $c.Substring(0, $caseMatch.Index)
           $allWp = [regex]::Matches($before, 'WPARAM\s+([A-Za-z_][A-Za-z0-9_]*)')
-          if ($allWp.Count -eq 0) {
-            Write-Warning '3.1 skipped: no WPARAM parameter found before case WM_SYSCHAR'
-            exit 0
-          }
+          if ($allWp.Count -eq 0) { throw 'WPARAM parameter name not found before WM_SYSCHAR' }
           $wp = $allWp[$allWp.Count - 1].Groups[1].Value
-          $cand = (($allWp | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique) -join ', ')
-          Write-Host "3.1 detected enclosing WPARAM parameter name: $wp (candidates: $cand)"
-
-          if ($c -notmatch 'gNumpadTabDigits') {
-            $lastInclude = [regex]::Matches($c, '(?m)^#include[^\n]*$') | Select-Object -Last 1
-            if ($lastInclude) {
-              $pos = $lastInclude.Index + $lastInclude.Length
-              $c = $c.Insert($pos, "`nstatic int gNumpadTabDigits = 0;`nstatic bool gAltDownForNumpad = false;`n")
+          Write-Host "Detected WPARAM param: $wp"
+          if ($c -notmatch 'IsEditingTextFocusCustom') {
+            $incMatches = [regex]::Matches($c, '(?m)^#include[^\n]*$')
+            $helperLines = @(
+              '',
+              'static bool IsEditingTextFocusCustom() {',
+              '    HWND h = GetFocus();',
+              '    if (!h) { return false; }',
+              '    wchar_t cls[64] = {};',
+              '    GetClassNameW(h, cls, 64);',
+              '    if (wcscmp(cls, L"Edit") == 0) { return true; }',
+              '    if (wcsstr(cls, L"RichEdit") != nullptr) { return true; }',
+              '    if (wcsstr(cls, L"Scintilla") != nullptr) { return true; }',
+              '    return false;',
+              '}',
+              ''
+            )
+            $helper = $helperLines -join "`n"
+            if ($incMatches.Count -gt 0) {
+              $lastInc = $incMatches[$incMatches.Count - 1]
+              $pos = $lastInc.Index + $lastInc.Length
+              $c = $c.Insert($pos, "`n" + $helper)
             } else {
-              $c = "static int gNumpadTabDigits = 0;`nstatic bool gAltDownForNumpad = false;`n" + $c
+              $c = $helper + $c
             }
+            Write-Host 'IsEditingTextFocusCustom inserted'
           }
-
-          $i = $caseMatch.Groups[0].Value -replace '^([ \t]*)case.*$', '$1'
-          $downSnippet = "${i}    if ($wp >= VK_NUMPAD0 && $wp <= VK_NUMPAD9 && (GetKeyState(VK_CONTROL) & 0x8000) && (GetKeyState(VK_MENU) & 0x8000)) { gAltDownForNumpad = true; int digit = (int)($wp - VK_NUMPAD0); gNumpadTabDigits = gNumpadTabDigits * 10 + digit; if (gNumpadTabDigits > 999) { gNumpadTabDigits = 0; } return 0; }"
-          $upSnippet = "${i}    if (($wp == VK_MENU || $wp == VK_LMENU || $wp == VK_RMENU) && gAltDownForNumpad) { gAltDownForNumpad = false; int digits = gNumpadTabDigits; gNumpadTabDigits = 0; if (digits > 0 && win && digits <= len(win->Tabs())) { TabsSelect(win, digits - 1); } return 0; }"
-
-          $hasDown = $c -match '(?m)^[ \t]*case\s+WM_SYSKEYDOWN\s*:'
-          $hasUp = $c -match '(?m)^[ \t]*case\s+WM_SYSKEYUP\s*:'
-
-          $injectLines = New-Object System.Collections.Generic.List[string]
-          if (-not $hasDown) {
-            $injectLines.Add("${i}case WM_SYSKEYDOWN:")
-            $injectLines.Add($downSnippet)
-            $injectLines.Add("${i}    break;")
-          }
-          if (-not $hasUp) {
-            $injectLines.Add("${i}case WM_SYSKEYUP:")
-            $injectLines.Add($upSnippet)
-            $injectLines.Add("${i}    break;")
-          }
-          $injectLines.Add("${i}case WM_SYSCHAR:")
-          $injectLines.Add("${i}    if (gAltDownForNumpad && gNumpadTabDigits > 0) { return 0; }")
-          $inject = ($injectLines -join "`n")
-          $c = [regex]::Replace($c, '(?m)^[ \t]*case\s+WM_SYSCHAR\s*:', $inject, 1)
-
-          if ($hasDown) {
-            $c = [regex]::Replace($c, '(?m)^([ \t]*)case\s+WM_SYSKEYDOWN\s*:', "`$0`n$downSnippet", 1)
-          }
-          if ($hasUp) {
-            $c = [regex]::Replace($c, '(?m)^([ \t]*)case\s+WM_SYSKEYUP\s*:', "`$0`n$upSnippet", 1)
-          }
+          $km = [regex]::Matches($before, '(?m)^[ \t]*case\s+WM_KEYDOWN\s*:')
+          if ($km.Count -eq 0) { throw 'case WM_KEYDOWN not found before WM_SYSCHAR in SumatraPDF.cpp' }
+          $lastKm = $km[$km.Count - 1]
+          $insertPos = $lastKm.Index + $lastKm.Length
+          $keyLines = @(
+            '',
+            "    if ((GetKeyState(VK_CONTROL) & 0x8000) && !(GetKeyState(VK_SHIFT) & 0x8000) && !(GetKeyState(VK_MENU) & 0x8000) && !IsEditingTextFocusCustom()) {",
+            "        if ($wp == 'Z') { TabHistoryGoBack(win); return 0; }",
+            "        if ($wp == 'X') { TabHistoryGoForward(win); return 0; }",
+            '    }'
+          )
+          $keySnippet = $keyLines -join "`n"
+          $c = $c.Insert($insertPos, $keySnippet)
           Set-Content -Path $f -Value $c -NoNewline
-          Write-Host '3.1 Ctrl+Alt+Numpad applied in' $f 'using parameter' $wp
+          Write-Host 'Ctrl+Z / Ctrl+X tab history intercept inserted in WndProcFrame'
       - name: Build portable Windows x64
         shell: pwsh
         run: bun cmd/build.ts -all
       - name: Upload portable executable
         uses: actions/upload-artifact@v4
         with:
-          name: SumatraPDF-Custom-Portable-v19
+          name: SumatraPDF-Custom-Portable-v20
           path: out/rel64/SumatraPDF-static.exe
           if-no-files-found: error
           retention-days: 7
