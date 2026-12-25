@@ -1,4 +1,4 @@
-name: "SumatraPDF Custom Portable v23 consolidated"
+name: "SumatraPDF Custom Portable v25 consolidated-fix"
 on:
   workflow_dispatch:
 permissions:
@@ -348,41 +348,42 @@ jobs:
       - name: Apply TOC synchronization and tree keyboard routing
         shell: pwsh
         run: |
-          $encoded = @'
-          LS0tIGEvc3JjL1N1bWF0cmFQREYuY3BwCisrKyBiL3NyYy9TdW1hdHJhUERGLmNwcApAQCAtMTYx
-          NDUsNiArMTYxNDUsMTggQEAKICAgICAgICAgfQogICAgIH0KIAorICAgIC8vIExldCB0aGUgZm9j
-          dXNlZCBuYXRpdmUgdHJlZSBoYW5kbGUgaW5jcmVtZW50YWwgdHlwZS10by1zZWxlY3QuCisgICAg
-          Ly8gQ3RybC9BbHQgc2hvcnRjdXRzIGFuZCBuYXZpZ2F0aW9uIGtleXMgc3RpbGwgdXNlIHRoZWly
-          IG5vcm1hbCByb3V0aW5nLgorICAgIGlmIChtc2cubWVzc2FnZSA9PSBXTV9LRVlET1dOICYmICFJ
-          c0N0cmxQcmVzc2VkKCkgJiYgIUlzQWx0UHJlc3NlZCgpICYmICFJc1NoaWZ0UHJlc3NlZCgpICYm
-          CisgICAgICAgICgobXNnLndQYXJhbSA+PSAnQScgJiYgbXNnLndQYXJhbSA8PSAnWicpIHx8Cisg
-          ICAgICAgICAobXNnLndQYXJhbSA+PSAnMCcgJiYgbXNnLndQYXJhbSA8PSAnOScpKSkgeworICAg
-          ICAgICBNYWluV2luZG93KiB0cmVlV2luID0gRmluZE1haW5XaW5kb3dCeUh3bmQobXNnLmh3bmQp
-          OworICAgICAgICBpZiAodHJlZVdpbiAmJiAoKHRyZWVXaW4tPnRvY1RyZWVWaWV3ICYmIG1zZy5o
-          d25kID09IHRyZWVXaW4tPnRvY1RyZWVWaWV3LT5od25kKSB8fAorICAgICAgICAgICAgICAgICAg
-          ICAgICAgKHRyZWVXaW4tPmZhdlRyZWVWaWV3ICYmIG1zZy5od25kID09IHRyZWVXaW4tPmZhdlRy
-          ZWVWaWV3LT5od25kKSkpIHsKKyAgICAgICAgICAgIHJldHVybiBmYWxzZTsKKyAgICAgICAgfQor
-          ICAgIH0KKwogICAgIEhXTkQgaHduZEFjY2VsOwogICAgIGJvb2wgZm9yd2FyZFN5c0tleXMgPSBm
-          YWxzZTsKICAgICBIQUNDRUwgYWNjZWxzID0gRmluZEFjY2VsZXJhdG9yc0Zvckh3bmQobXNnLmh3
-          bmQsICZod25kQWNjZWwsICZmb3J3YXJkU3lzS2V5cyk7Ci0tLSBhL3NyYy9UYWJsZU9mQ29udGVu
-          dHMuY3BwCisrKyBiL3NyYy9UYWJsZU9mQ29udGVudHMuY3BwCkBAIC0yOTQsNiArMjk0LDE0IEBA
-          CiAKICAgICAvLyBvbmx5IHNlbGVjdCB0aGUgaXRlbXMgdGhhdCBhcmUgdmlzaWJsZSBpLmUuIGFy
-          ZSB0b3Agbm9kZXMgb3IKICAgICAvLyBjaGlsZHJlbiBvZiBleHBhbmRlZCBub2RlCisgICAgLy8g
-          RXhwYW5kIHRoZSBtYXRjaGluZyBib29rbWFyaydzIGFuY2VzdG9ycyBhcyB0aGUgcGFnZSBjaGFu
-          Z2VzLgorICAgIC8vIERvIG5vdCBzdGVhbCBrZXlib2FyZCBmb2N1czsgcmVzcGVjdCB0b2NLZWVw
-          U2VsZWN0aW9uIGFib3ZlLgorICAgIGlmIChpdGVtKSB7CisgICAgICAgIEhUUkVFSVRFTSBoYW5k
-          bGUgPSB0cmVlVmlldy0+R2V0SGFuZGxlQnlUcmVlSXRlbSgoVHJlZUl0ZW0paXRlbSk7CisgICAg
-          ICAgIGlmIChoYW5kbGUpIHsKKyAgICAgICAgICAgIFRyZWVWaWV3X0Vuc3VyZVZpc2libGUodHJl
-          ZVZpZXctPmh3bmQsIGhhbmRsZSk7CisgICAgICAgIH0KKyAgICB9CiAgICAgVHJlZUl0ZW0gdG9T
-          ZWxlY3QgPSAoVHJlZUl0ZW0pRmluZFZpc2libGVQYXJlbnRUcmVlSXRlbSh0cmVlVmlldywgaXRl
-          bSk7CiAgICAgdHJlZVZpZXctPlNlbGVjdEl0ZW0odG9TZWxlY3QpOwogICAgIFNldFRvY011bHRp
-          SGlnaGxpZ2h0KHdpbiwgdHJlZVZpZXcsIGl0ZW0pOwo=
+          $f = 'src/SumatraPDF.cpp'
+          $c = Get-Content $f -Raw
+          $anchor = '    HWND hwndAccel;'
+          if ($c.Contains('Let the focused native tree handle incremental type-to-select')) { throw 'Tree routing already applied' }
+          if (!$c.Contains($anchor)) { throw 'Accelerator anchor missing' }
+          $insert = @'
+          // Let the focused native tree handle incremental type-to-select.
+          if (msg.message == WM_KEYDOWN && !IsCtrlPressed() && !IsAltPressed() && !IsShiftPressed() &&
+              ((msg.wParam >= 'A' && msg.wParam <= 'Z') ||
+               (msg.wParam >= '0' && msg.wParam <= '9'))) {
+              MainWindow* treeWin = FindMainWindowByHwnd(msg.hwnd);
+              if (treeWin && ((treeWin->tocTreeView && msg.hwnd == treeWin->tocTreeView->hwnd) ||
+                              (treeWin->favTreeView && msg.hwnd == treeWin->favTreeView->hwnd))) {
+                  return false;
+              }
+          }
+
           '@
-          [IO.File]::WriteAllBytes('tree-routing-and-sync.patch', [Convert]::FromBase64String(($encoded -replace '\s','')))
-          git apply --check tree-routing-and-sync.patch
-          if ($LASTEXITCODE -ne 0) { throw 'Tree patch does not match checkout' }
-          git apply tree-routing-and-sync.patch
-          if ($LASTEXITCODE -ne 0) { throw 'Tree patch failed' }
+          $c = $c.Replace($anchor, $insert + $anchor)
+          Set-Content -Path $f -Value $c -NoNewline
+          $f = 'src/TableOfContents.cpp'
+          $c = Get-Content $f -Raw
+          $anchor = '    TreeItem toSelect = (TreeItem)FindVisibleParentTreeItem(treeView, item);'
+          if ($c.Contains('Expand the matching bookmark')) { throw 'TOC synchronization already applied' }
+          if (!$c.Contains($anchor)) { throw 'TOC selection anchor missing' }
+          $insert = @'
+          // Expand the matching bookmark's ancestors as the page changes.
+          if (item) {
+              HTREEITEM handle = treeView->GetHandleByTreeItem((TreeItem)item);
+              if (handle) {
+                  TreeView_EnsureVisible(treeView->hwnd, handle);
+              }
+          }
+          '@
+          $c = $c.Replace($anchor, $insert + $anchor)
+          Set-Content -Path $f -Value $c -NoNewline
       - name: Repair programmatic tab selection history
         shell: pwsh
         run: |
