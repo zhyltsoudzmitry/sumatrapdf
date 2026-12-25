@@ -1,4 +1,4 @@
-name: "SumatraPDF Custom Portable v25 consolidated-fix"
+name: "SumatraPDF Custom Portable v23 consolidated-fix2"
 on:
   workflow_dispatch:
 permissions:
@@ -350,7 +350,7 @@ jobs:
         run: |
           $f = 'src/SumatraPDF.cpp'
           $c = Get-Content $f -Raw
-          $anchor = '    HWND hwndAccel;'
+          $anchor = 'HWND hwndAccel;'
           if ($c.Contains('Let the focused native tree handle incremental type-to-select')) { throw 'Tree routing already applied' }
           if (!$c.Contains($anchor)) { throw 'Accelerator anchor missing' }
           $insert = @'
@@ -366,7 +366,7 @@ jobs:
           }
 
           '@
-          $c = $c.Replace($anchor, $insert + $anchor)
+          $c = $c.Replace($anchor, $insert + '    ' + $anchor)
           Set-Content -Path $f -Value $c -NoNewline
           $f = 'src/TableOfContents.cpp'
           $c = Get-Content $f -Raw
