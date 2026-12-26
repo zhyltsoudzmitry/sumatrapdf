@@ -1,0 +1,567 @@
+name: "SumatraPDF v25 tree navigation candidate"
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025-vs2026
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - name: Apply v4 palette patch (base)
+        shell: pwsh
+        run: |
+          $encoded = @'
+          LS0tIGEvc3JjL0NvbW1hbmRQYWxldHRlLmNwcAorKysgYi9zcmMvQ29tbWFuZFBhbGV0dGUuY3Bw
+          CkBAIC0xNTgwLDcgKzE1ODAsNyBAQAogICAgICAgICB9CiAgICAgICAgIEl0ZW1EYXRhQ1AgZGF0
+          YTsKICAgICAgICAgZGF0YS5maWxlUGF0aCA9IGZzLT5maWxlUGF0aDsKLSAgICAgICAgZmlsZUhp
+          c3RvcnkuQXBwZW5kKHMsIGRhdGEpOworICAgICAgICBmaWxlSGlzdG9yeS5BcHBlbmQoZm10KCIl
+          MDJkICVzIiwgbGVuKGZpbGVIaXN0b3J5KSArIDEsIHMpLCBkYXRhKTsKICAgICB9CiB9CiAKQEAg
+          LTE5MTYsNCArMTkxNiwxMSBAQAogICAgICAgICByZXR1cm47CiAgICAgfQogICAgIENvbW1hbmRQ
+          YWxldHRlU2V0Q3VycmVudFNlbGVjdGlvbih0aGlzLCAwKTsKLX0KKyAgICAvLyBBdXRvbWF0aWNh
+          bGx5IG9wZW4gdGhlIHNvbGUgZmlsdGVyZWQgZG9jdW1lbnQgd2l0aG91dCB3YWl0aW5nIGZvciBF
+          bnRlci4KKyAgICAvLyBBbiBlbXB0eSBAIG9yICMgcXVlcnkgbXVzdCBuZXZlciB0cmlnZ2VyIHRo
+          aXMgYmVoYXZpb3IuCisgICAgYm9vbCB0YWJRdWVyeSA9IHN0cjo6U3RhcnRzV2l0aChmaWx0ZXIs
+          IFN0cihrUGFsZXR0ZVByZWZpeFRhYnMpKTsKKyAgICBib29sIGhpc3RvcnlRdWVyeSA9IHN0cjo6
+          U3RhcnRzV2l0aChmaWx0ZXIsIFN0cihrUGFsZXR0ZVByZWZpeEZpbGVIaXN0b3J5KSk7CisgICAg
+          aWYgKCh0YWJRdWVyeSB8fCBoaXN0b3J5UXVlcnkpICYmIG5JdGVtcyA9PSAxICYmIGxlbihmaWx0
+          ZXIpID4gMSAmJiAhc21hcnRUYWJNb2RlKSB7CisgICAgICAgIEV4ZWN1dGVDdXJyZW50U2VsZWN0
+          aW9uKCk7CisgICAgfQorfQotLS0gYS9zcmMvc2hhcmVkL0NvbW1hbmRQYWxldHRlQ29tbW9uLmNw
+          cAorKysgYi9zcmMvc2hhcmVkL0NvbW1hbmRQYWxldHRlQ29tbW9uLmNwcApAQCAtMjg0LDYgKzI4
+          NCw0NiBAQAogICAgIH0KIH0KIAorLy8gTnVtYmVyZWQgcm93cyBhcmUgc2VhcmNoZWQgYnkgdGhl
+          aXIgb3JpZ2luYWwgZmlsZW5hbWVzIGZpcnN0LgorLy8gSWYgYSBudW1lcmljIHF1ZXJ5IGhhcyBu
+          byBmaWxlbmFtZSBwcmVmaXggbWF0Y2gsIHVzZSBpdHMgb3JkaW5hbC4KK3N0YXRpYyB2b2lkIEZp
+          bHRlck51bWJlcmVkUm93cyhTdHJWZWNDUCYgcm93cywgY29uc3QgU3RyVmVjJiB3b3JkcywgU3Ry
+          VmVjQ1AmIG91dCwgYm9vbCBhbGxvd09yZGluYWwpIHsKKyAgICBpbnQgbiA9IGxlbihyb3dzKTsK
+          KyAgICBib29sIG51bWVyaWMgPSBhbGxvd09yZGluYWwgJiYgbGVuKHdvcmRzKSA9PSAxICYmIGxl
+          bih3b3Jkc1swXSkgPiAwOworICAgIGludCBudW1iZXIgPSAwOworICAgIGlmIChudW1lcmljKSB7
+          CisgICAgICAgIGZvciAoaW50IGogPSAwOyBqIDwgbGVuKHdvcmRzWzBdKTsgaisrKSB7CisgICAg
+          ICAgICAgICBjaGFyIGMgPSB3b3Jkc1swXS5zW2pdOworICAgICAgICAgICAgaWYgKGMgPCAnMCcg
+          fHwgYyA+ICc5JyB8fCBudW1iZXIgPiAxMDAwMDAwKSB7CisgICAgICAgICAgICAgICAgbnVtZXJp
+          YyA9IGZhbHNlOworICAgICAgICAgICAgICAgIGJyZWFrOworICAgICAgICAgICAgfQorICAgICAg
+          ICAgICAgbnVtYmVyID0gbnVtYmVyICogMTAgKyAoYyAtICcwJyk7CisgICAgICAgIH0KKyAgICB9
+          CisgICAgYm9vbCBoYXNOYW1lUHJlZml4ID0gZmFsc2U7CisgICAgaWYgKG51bWVyaWMpIHsKKyAg
+          ICAgICAgZm9yIChpbnQgaSA9IDA7IGkgPCBuOyBpKyspIHsKKyAgICAgICAgICAgIFN0ciByb3cg
+          PSByb3dzW2ldOworICAgICAgICAgICAgaW50IHNwYWNlID0gc3RyOjpJbmRleE9mQ2hhcihyb3cs
+          ICcgJyk7CisgICAgICAgICAgICBTdHIgbmFtZSA9IHNwYWNlID49IDAgPyBTdHIocm93LnMgKyBz
+          cGFjZSArIDEsIHJvdy5sZW4gLSBzcGFjZSAtIDEpIDogcm93OworICAgICAgICAgICAgaWYgKEZp
+          bHRlckluZGV4T2YobmFtZSwgd29yZHNbMF0sIG51bGxwdHIpID09IDApIHsKKyAgICAgICAgICAg
+          ICAgICBoYXNOYW1lUHJlZml4ID0gdHJ1ZTsKKyAgICAgICAgICAgICAgICBicmVhazsKKyAgICAg
+          ICAgICAgIH0KKyAgICAgICAgfQorICAgIH0KKyAgICBmb3IgKGludCBpID0gMDsgaSA8IG47IGkr
+          KykgeworICAgICAgICBTdHIgcm93ID0gcm93c1tpXTsKKyAgICAgICAgaW50IHNwYWNlID0gc3Ry
+          OjpJbmRleE9mQ2hhcihyb3csICcgJyk7CisgICAgICAgIFN0ciBuYW1lID0gc3BhY2UgPj0gMCA/
+          IFN0cihyb3cucyArIHNwYWNlICsgMSwgcm93LmxlbiAtIHNwYWNlIC0gMSkgOiByb3c7CisgICAg
+          ICAgIGJvb2wgbWF0Y2ggPSBudW1lcmljID8gKGhhc05hbWVQcmVmaXggPyBGaWx0ZXJJbmRleE9m
+          KG5hbWUsIHdvcmRzWzBdLCBudWxscHRyKSA9PSAwIDogbnVtYmVyID09IGkgKyAxKQorICAgICAg
+          ICAgICAgICAgICAgICAgICAgICAgIDogRmlsdGVyTWF0Y2hlcyhuYW1lLCB3b3Jkcyk7CisgICAg
+          ICAgIGlmIChtYXRjaCkgeworICAgICAgICAgICAgb3V0LkFwcGVuZEZyb20oJnJvd3MsIGkpOwor
+          ICAgICAgICB9CisgICAgfQorfQorCiAvLyAiWm9vbUluY3JlbWVudCA9IDI1IiAtPiBwYXRoICJa
+          b29tSW5jcmVtZW50IiwgdmFsdWUgIjI1Ii4gRmFsc2Ugd2hlbiB0aGUKIC8vIHF1ZXJ5IGlzIHN0
+          aWxsIG5hbWluZyBhIHNldHRpbmcsIHNvIHRoZSBsaXN0IGtlZXBzIGZpbHRlcmluZyBzZXR0aW5n
+          cy4KIGJvb2wgU3BsaXRTZXR0aW5nVmFsdWVRdWVyeShTdHIgcXVlcnksIFN0ciYgcGF0aCwgU3Ry
+          JiB2YWx1ZSkgewpAQCAtMzAyLDEzICszNDIsMTMgQEAKICAgICBJdGVtRGF0YUNQIGRhdGE7CiAg
+          ICAgZGF0YS50YWIgPSB0YWI7CiAgICAgaWYgKHRhYi0+SXNBYm91dFRhYigpKSB7Ci0gICAgICAg
+          IHRhYnMuQXBwZW5kKFRyKCJIb21lIiksIGRhdGEpOworICAgICAgICB0YWJzLkFwcGVuZChmbXQo
+          IiUwMmQgJXMiLCBsZW4odGFicykgKyAxLCBUcigiSG9tZSIpKSwgZGF0YSk7CiAgICAgfSBlbHNl
+          IHsKICAgICAgICAgYXV0byBuYW1lID0gcGF0aDo6R2V0QmFzZU5hbWVUZW1wKHRhYi0+ZmlsZVBh
+          dGgpOwogICAgICAgICBpZiAobGVuKG5hbWUpID09IDApIHsKICAgICAgICAgICAgIHJldHVybjsK
+          ICAgICAgICAgfQotICAgICAgICB0YWJzLkFwcGVuZChuYW1lLCBkYXRhKTsKKyAgICAgICAgdGFi
+          cy5BcHBlbmQoZm10KCIlMDJkICVzIiwgbGVuKHRhYnMpICsgMSwgbmFtZSksIGRhdGEpOwogICAg
+          IH0KICAgICBpZiAodGFiID09IGN1cnJUYWIpIHsKICAgICAgICAgY3VyclRhYklkeCA9IGxlbih0
+          YWJzKSAtIDE7CkBAIC00NDAsMTAgKzQ4MCwxMCBAQAogICAgIFNwbGl0RmlsdGVyVG9Xb3Jkcyhm
+          aWx0ZXIsIHNyYy5maWx0ZXJXb3Jkcyk7CiAKICAgICBpZiAoc2VhcmNoVGFicykgewotICAgICAg
+          ICBGaWx0ZXJTdHJpbmdzKHNyYy50YWJzLCBzcmMuZmlsdGVyV29yZHMsIG91dCk7CisgICAg
+          ICAgIEZpbHRlck51bWJlcmVkUm93cyhzcmMudGFicywgc3JjLmZpbHRlcldvcmRzLCBvdXQs
+          IG1vZGUgPT0gUGFsZXR0ZU1vZGU6OlRhYnMpOwogICAgIH0KICAgICBpZiAoc2VhcmNoSGlz
+          dG9yeSkgewotICAgICAgICBGaWx0ZXJTdHJpbmdzKHNyYy5maWxlSGlzdG9yeSwgc3JjLmZp
+          bHRlcldvcmRzLCBvdXQpOworICAgICAgICBGaWx0ZXJOdW1iZXJlZFJvd3Moc3JjLmZpbGVI
+          aXN0b3J5LCBzcmMuZmlsdGVyV29yZHMsIG91dCwgbW9kZSA9PSBQYWxldHRlTW9kZTo6Rmls
+          ZUhpc3RvcnkpOwogICAgIH0KICAgICBpZiAoc2VhcmNoQ29tbWFuZHMpIHsKICAgICAgICAg
+          RmlsdGVyU3RyaW5ncyhzcmMuY29tbWFuZHMsIHNyYy5maWx0ZXJXb3Jkcywgb3V0KTsK
+          '@
+          [IO.File]::WriteAllBytes('custom.patch', [Convert]::FromBase64String(($encoded -replace '\s','')))
+          git apply --check custom.patch
+          if ($LASTEXITCODE -ne 0) { throw 'v4 base patch does not match repository revision.' }
+          git apply custom.patch
+          if ($LASTEXITCODE -ne 0) { throw 'v4 base patch failed.' }
+          $cp = 'src/CommandPalette.cpp'
+          $c = Get-Content $cp -Raw
+          $old1 = 'if ((tabQuery || historyQuery) && nItems == 1 && len(filter) > 1 && !smartTabMode) {'
+          $new1 = "bool singleDigit = len(filter) == 2 && filter.s[1] >= '0' && filter.s[1] <= '9';`n    if ((tabQuery || historyQuery) && nItems == 1 && len(filter) > 1 && !smartTabMode) {"
+          if (-not $c.Contains($old1)) { throw 'v4 delta 1: pattern not found in CommandPalette.cpp' }
+          $c = $c.Replace($old1, $new1)
+          Set-Content -Path $cp -Value $c -NoNewline
+          $cpc = 'src/shared/CommandPaletteCommon.cpp'
+          $c = Get-Content $cpc -Raw
+          $pat = 'bool match = numeric \? \(hasNamePrefix \? FilterIndexOf\(name, words\[0\], nullptr\) == 0 : number == i \+ 1\)\s*:\s*FilterMatches\(name, words\);'
+          if ($c -notmatch $pat) { throw 'v4 delta 2: pattern not found in CommandPaletteCommon.cpp' }
+          $rep = "bool singleDigit = numeric && len(words[0]) == 1;`n        bool ordinalPrefix = singleDigit && (row.s[0] == words[0].s[0] || number == i + 1);`n        bool match = singleDigit ? (ordinalPrefix || FilterIndexOf(name, words[0], nullptr) == 0)`n                    : numeric ? (hasNamePrefix ? FilterIndexOf(name, words[0], nullptr) == 0 : number == i + 1)`n                              : FilterMatches(name, words);"
+          $c = [regex]::Replace($c, $pat, $rep)
+          Set-Content -Path $cpc -Value $c -NoNewline
+      - name: Apply Objective 3.2 + 3.4 (numeric titles, auto-refresh, pointer tab history)
+        shell: pwsh
+        run: |
+          $f = 'src/Tabs.cpp'
+          $c = Get-Content $f -Raw
+          $pat = '(?m)^([ \t]*)(Str|TempStr|AutoFreeStr)\s+title\s*=\s*tab->GetTabTitle\(\);'
+          if ($c -match $pat) {
+            $c = [regex]::Replace($c, $pat, '$1$2 title = fmt("%02d", idx + 1);', 1)
+            Write-Host '3.2 title format applied'
+          } else {
+            throw '3.2: title pattern not found in Tabs.cpp'
+          }
+          if ($c -notmatch 'RefreshAllTabTitles') {
+            $idx = $c.IndexOf('static void UpdateTabTitle')
+            if ($idx -lt 0) { $idx = $c.IndexOf('void UpdateTabTitle') }
+            if ($idx -lt 0) { throw 'UpdateTabTitle anchor not found in Tabs.cpp' }
+            $startBrace = $c.IndexOf('{', $idx)
+            $depth = 0; $endBrace = -1
+            for ($i = $startBrace; $i -lt $c.Length; $i++) {
+              if ($c[$i] -eq '{') { $depth++ }
+              elseif ($c[$i] -eq '}') { $depth--; if ($depth -eq 0) { $endBrace = $i; break } }
+            }
+            if ($endBrace -lt 0) { throw 'UpdateTabTitle closing brace not found' }
+            $helperLines = @(
+              '',
+              'static void RefreshAllTabTitles(MainWindow* win) {',
+              '    if (!win) { return; }',
+              '    int n = len(win->Tabs());',
+              '    for (int i = 0; i < n; i++) {',
+              '        WindowTab* t = win->Tabs()[i];',
+              '        if (t) { UpdateTabTitle(t); }',
+              '    }',
+              '}',
+              'static int FindTabIndexByPtr(MainWindow* win, WindowTab* target) {',
+              '    if (!win || !target) { return -1; }',
+              '    int n = len(win->Tabs());',
+              '    for (int i = 0; i < n; i++) {',
+              '        if (win->Tabs()[i] == target) { return i; }',
+              '    }',
+              '    return -1;',
+              '}',
+              'void TabHistoryGoBack(MainWindow* win) {',
+              '    if (!win) { return; }',
+              '    while (!win->myTabHistoryPtrs.empty()) {',
+              '        WindowTab* target = win->myTabHistoryPtrs.back();',
+              '        win->myTabHistoryPtrs.pop_back();',
+              '        int idx = FindTabIndexByPtr(win, target);',
+              '        if (idx < 0) { continue; }',
+              '        if (win->prevSelectedTabPtr && win->prevSelectedTabPtr != target) {',
+              '            win->myTabForwardPtrs.push_back(win->prevSelectedTabPtr);',
+              '        }',
+              '        win->isNavigatingHistory = true;',
+              '        TabsSelect(win, idx);',
+              '        return;',
+              '    }',
+              '}',
+              'void TabHistoryGoForward(MainWindow* win) {',
+              '    if (!win) { return; }',
+              '    while (!win->myTabForwardPtrs.empty()) {',
+              '        WindowTab* target = win->myTabForwardPtrs.back();',
+              '        win->myTabForwardPtrs.pop_back();',
+              '        int idx = FindTabIndexByPtr(win, target);',
+              '        if (idx < 0) { continue; }',
+              '        if (win->prevSelectedTabPtr && win->prevSelectedTabPtr != target) {',
+              '            win->myTabHistoryPtrs.push_back(win->prevSelectedTabPtr);',
+              '        }',
+              '        win->isNavigatingHistory = true;',
+              '        TabsSelect(win, idx);',
+              '        return;',
+              '    }',
+              '}',
+              ''
+            )
+            $helper = $helperLines -join "`n"
+            $c = $c.Insert($endBrace + 1, $helper)
+            Write-Host 'RefreshAllTabTitles + pointer history helpers inserted'
+          }
+          $selPat = '(?s)(static\s+void\s+MainWindowTabSelectionChanged\s*\([^)]*\)\s*\{).*?(LoadModelIntoTab\(tab\);)'
+          $selMatch = [regex]::Match($c, $selPat)
+          if ($selMatch.Success) {
+            $sigPart = $selMatch.Groups[1].Value
+            $loadPart = $selMatch.Groups[2].Value
+            $newBodyLines = @(
+              '    int currentIdx = win->tabsCtrl->GetSelected();',
+              '    WindowTab* tab = (currentIdx >= 0 && currentIdx < len(win->Tabs())) ? win->Tabs()[currentIdx] : nullptr;',
+              '    RefreshAllTabTitles(win);',
+              '    if (!win->isNavigatingHistory && win->prevSelectedTabPtr && win->prevSelectedTabPtr != tab) {',
+              '        win->myTabHistoryPtrs.push_back(win->prevSelectedTabPtr);',
+              '        win->myTabForwardPtrs.clear();',
+              '    }',
+              '    win->isNavigatingHistory = false;',
+              '    win->prevSelectedTabPtr = tab;',
+              '    ' + $loadPart
+            )
+            $newBody = $newBodyLines -join "`n"
+            $c = $c.Substring(0, $selMatch.Index) + $sigPart + "`n" + $newBody + $c.Substring($selMatch.Index + $selMatch.Length)
+            Write-Host 'MainWindowTabSelectionChanged replaced (pointer history + refresh)'
+          } else {
+            Write-Warning 'MainWindowTabSelectionChanged pattern not found in Tabs.cpp'
+          }
+          $insertPoints = @()
+          $fnNames = @('RemoveTab','TabsRemove','TabsClose','CloseTab','SwapTabs','TabsSwap','MoveTab','TabsMove','TabsOnMove','TabsOnDrag','AddTab','TabsAppend','AppendTab','AddTabToWindow','TabsOnChangedDoc','TabsInsert','TabsOnDrop','DragTab','OnTabDrag')
+          foreach ($fn in $fnNames) {
+            $m = [regex]::Match($c, "(?m)^[^\n]*\b$fn\s*\(([^)]*)\)[^{]*\{")
+            if ($m.Success) {
+              $sig = $m.Groups[1].Value
+              $sb = $c.IndexOf('{', $m.Index)
+              $d = 0; $eb = -1
+              for ($i = $sb; $i -lt $c.Length; $i++) {
+                if ($c[$i] -eq '{') { $d++ }
+                elseif ($c[$i] -eq '}') { $d--; if ($d -eq 0) { $eb = $i; break } }
+              }
+              if ($eb -gt 0) {
+                $body = $c.Substring($sb, $eb - $sb)
+                if ($body -notmatch 'RefreshAllTabTitles' -and $body -notmatch 'UpdateTabTitle') {
+                  $wm = [regex]::Match($sig, 'MainWindow\s*\*\s*([A-Za-z_][A-Za-z0-9_]*)')
+                  $tm = [regex]::Match($sig, 'WindowTab\s*\*\s*([A-Za-z_][A-Za-z0-9_]*)')
+                  if ($wm.Success) {
+                    $insertPoints += [pscustomobject]@{ Pos = $eb; Text = "    RefreshAllTabTitles($($wm.Groups[1].Value));`n" }
+                  } elseif ($tm.Success) {
+                    $insertPoints += [pscustomobject]@{ Pos = $eb; Text = "    if ($($tm.Groups[1].Value) && $($tm.Groups[1].Value)->win) { RefreshAllTabTitles($($tm.Groups[1].Value)->win); }`n" }
+                  }
+                }
+              }
+            }
+          }
+          $seen = @{}
+          foreach ($ip in ($insertPoints | Sort-Object Pos -Descending)) {
+            if (-not $seen.ContainsKey($ip.Pos)) {
+              $seen[$ip.Pos] = 1
+              $c = $c.Insert($ip.Pos, $ip.Text)
+            }
+          }
+          Set-Content -Path $f -Value $c -NoNewline
+      - name: Apply Objective 3.4a (MainWindow pointer history fields)
+        shell: pwsh
+        run: |
+          $f1 = 'src/MainWindow.h'
+          $c1 = Get-Content $f1 -Raw
+          if ($c1 -notmatch '#include\s*<vector>') {
+            $c1 = "#include <vector>`n" + $c1
+          }
+          if ($c1 -match 'myTabHistoryPtrs') {
+            Write-Host 'MainWindow.h pointer fields already present'
+          } else {
+            $pat1 = '(?m)^([ \t]*)(WindowTab\*\s+currentTabTemp\s*=\s*nullptr;.*)$'
+            $m1 = [regex]::Match($c1, $pat1)
+            if ($m1.Success) {
+              $indent = $m1.Groups[1].Value
+              $fields = @(
+                'WindowTab* prevSelectedTabPtr = nullptr;',
+                'std::vector<WindowTab*> myTabHistoryPtrs;',
+                'std::vector<WindowTab*> myTabForwardPtrs;',
+                'bool isNavigatingHistory = false;'
+              )
+              $insert = "`n" + (($fields | ForEach-Object { "$indent$_" }) -join "`n")
+              $c1 = $c1.Substring(0, $m1.Index) + $m1.Value + $insert + $c1.Substring($m1.Index + $m1.Length)
+              Set-Content -Path $f1 -Value $c1 -NoNewline
+              Write-Host 'MainWindow.h pointer fields inserted'
+            } else {
+              throw 'MainWindow.h: currentTabTemp line not found'
+            }
+          }
+      - name: Declare history functions in header
+        shell: pwsh
+        run: |
+          $headers = Get-ChildItem -Path src -Recurse -Filter *.h
+          $done = $false
+          foreach ($h in $headers) {
+            $t = Get-Content $h.FullName -Raw
+            $m = [regex]::Match($t, '(?m)^[^\n]*\bTabsSelect\s*\([^\n]*$')
+            if ($m.Success) {
+              if ($t -notmatch 'TabHistoryGoBack') {
+                $decl = "`nvoid TabHistoryGoBack(MainWindow* win);`nvoid TabHistoryGoForward(MainWindow* win);`n"
+                $t = $t.Insert($m.Index + $m.Length, $decl)
+                Set-Content -Path $h.FullName -Value $t -NoNewline
+                Write-Host "Declarations inserted in $($h.Name)"
+              } else {
+                Write-Host "Declarations already present in $($h.Name)"
+              }
+              $done = $true
+              break
+            }
+          }
+          if (-not $done) { throw 'Header with TabsSelect declaration not found' }
+      - name: Apply Objective 3.5 (Ctrl+Z/Ctrl+X in MaybeTranslateAccelerator)
+        shell: pwsh
+        run: |
+          $f = 'src/SumatraPDF.cpp'
+          if (-not (Test-Path $f)) { throw 'src/SumatraPDF.cpp not found' }
+          $c = Get-Content $f -Raw
+          if ($c -notmatch 'static bool IsEditingTextFocusCustom\(\)') {
+            $helperLines = @(
+              'static bool IsEditingTextFocusCustom() {',
+              '    HWND h = GetFocus();',
+              '    if (!h) { return false; }',
+              '    wchar_t cls[64] = {};',
+              '    GetClassNameW(h, cls, 64);',
+              '    if (wcscmp(cls, L"Edit") == 0) { return true; }',
+              '    if (wcsstr(cls, L"RichEdit") != nullptr) { return true; }',
+              '    if (wcsstr(cls, L"Scintilla") != nullptr) { return true; }',
+              '    return false;',
+              '}',
+              ''
+            )
+            $helper = ($helperLines -join "`n") + "`n"
+            $anchorFn = 'static bool MaybeTranslateAccelerator(MSG& msg) {'
+            if ($c -notmatch [regex]::Escape($anchorFn)) { throw 'MaybeTranslateAccelerator not found in SumatraPDF.cpp' }
+            $c = $c.Replace($anchorFn, $helper + $anchorFn)
+            Write-Host 'IsEditingTextFocusCustom inserted before MaybeTranslateAccelerator'
+          }
+          if ($c -notmatch 'TabHistoryGoBack\(win\)') {
+            $accelAnchor = 'HWND hwndAccel;'
+            if ($c -notmatch [regex]::Escape($accelAnchor)) { throw 'HWND hwndAccel; anchor not found in MaybeTranslateAccelerator' }
+            $interceptLines = @(
+              '    // Custom: Ctrl+Z / Ctrl+X for tab navigation history (when not editing text)',
+              '    if (msg.message == WM_KEYDOWN && IsCtrlPressed() && !IsAltPressed() && !IsShiftPressed() &&',
+              "        (msg.wParam == 'Z' || msg.wParam == 'X')) {",
+              '        MainWindow* win = FindMainWindowByHwnd(msg.hwnd);',
+              '        bool isFrameOrCanvas = win && (msg.hwnd == win->hwndFrame || msg.hwnd == win->hwndCanvas);',
+              '        if (isFrameOrCanvas && !IsEditingTextFocusCustom()) {',
+              "            if (msg.wParam == 'Z' && !win->myTabHistoryPtrs.empty()) {",
+              '                gIgnoreRepeatKey = msg.wParam;',
+              '                TabHistoryGoBack(win);',
+              '                return true;',
+              '            }',
+              "            if (msg.wParam == 'X' && !win->myTabForwardPtrs.empty()) {",
+              '                gIgnoreRepeatKey = msg.wParam;',
+              '                TabHistoryGoForward(win);',
+              '                return true;',
+              '            }',
+              '        }',
+              '    }',
+              ''
+            )
+            $intercept = ($interceptLines -join "`n") + "`n"
+            $idx = $c.IndexOf($accelAnchor)
+            $c = $c.Substring(0, $idx) + $intercept + $c.Substring($idx)
+            Write-Host 'Ctrl+Z / Ctrl+X intercept inserted in MaybeTranslateAccelerator'
+          } else {
+            Write-Host 'TabHistory intercept already present'
+          }
+          Set-Content -Path $f -Value $c -NoNewline
+      - name: Apply TOC synchronization and tree keyboard routing
+        shell: pwsh
+        run: |
+          $f = 'src/SumatraPDF.cpp'
+          $c = Get-Content $f -Raw
+          $anchor = 'HWND hwndAccel;'
+          if ($c.Contains('Let the focused native tree handle incremental type-to-select')) { throw 'Tree routing already applied' }
+          if (!$c.Contains($anchor)) { throw 'Accelerator anchor missing' }
+          $insert = @'
+          // Let the focused native tree handle incremental type-to-select.
+          if (msg.message == WM_KEYDOWN && !IsCtrlPressed() && !IsAltPressed() && !IsShiftPressed() &&
+              ((msg.wParam >= 'A' && msg.wParam <= 'Z') ||
+               (msg.wParam >= '0' && msg.wParam <= '9'))) {
+              MainWindow* treeWin = FindMainWindowByHwnd(msg.hwnd);
+              if (treeWin && ((treeWin->tocTreeView && msg.hwnd == treeWin->tocTreeView->hwnd) ||
+                              (treeWin->favTreeView && msg.hwnd == treeWin->favTreeView->hwnd))) {
+                  return false;
+              }
+          }
+
+          '@
+          $c = $c.Replace($anchor, $insert + '    ' + $anchor)
+          Set-Content -Path $f -Value $c -NoNewline
+          $f = 'src/TableOfContents.cpp'
+          $c = Get-Content $f -Raw
+          $anchor = '    TreeItem toSelect = (TreeItem)FindVisibleParentTreeItem(treeView, item);'
+          if ($c.Contains('Expand the matching bookmark')) { throw 'TOC synchronization already applied' }
+          if (!$c.Contains($anchor)) { throw 'TOC selection anchor missing' }
+          $insert = @'
+          // Expand the matching bookmark's ancestors as the page changes.
+          if (item) {
+              HTREEITEM handle = treeView->GetHandleByTreeItem((TreeItem)item);
+              if (handle) {
+                  TreeView_EnsureVisible(treeView->hwnd, handle);
+              }
+          }
+          '@
+          $c = $c.Replace($anchor, $insert + $anchor)
+          Set-Content -Path $f -Value $c -NoNewline
+      - name: Repair programmatic tab selection history
+        shell: pwsh
+        run: |
+          $f = 'src/Tabs.cpp'
+          $c = Get-Content $f -Raw
+          $start = $c.IndexOf('void TabsSelect(MainWindow* win, int tabIndex) {')
+          $end = $c.IndexOf('void CloseAllTabs(MainWindow* win)', $start)
+          if ($start -lt 0 -or $end -lt 0) { throw 'TabsSelect bounds missing' }
+          $part = $c.Substring($start, $end - $start)
+          $old = '    WindowTab* tab = tabs[tabIndex];'
+          if (([regex]::Matches($part, [regex]::Escape($old))).Count -ne 1) { throw 'TabsSelect target anchor missing or duplicated' }
+          $new = @'
+          WindowTab* tab = tabs[tabIndex];
+          if (!win->isNavigatingHistory && win->prevSelectedTabPtr && win->prevSelectedTabPtr != tab &&
+              FindTabIndexByPtr(win, win->prevSelectedTabPtr) >= 0) {
+              win->myTabHistoryPtrs.push_back(win->prevSelectedTabPtr);
+              win->myTabForwardPtrs.clear();
+          }
+          win->prevSelectedTabPtr = tab;
+          win->isNavigatingHistory = false;
+          '@
+          $part = $part.Replace($old, $new.TrimEnd())
+          $c = $c.Substring(0, $start) + $part + $c.Substring($end)
+          $oldNav = '        TabsSelect(win, idx);'
+          $newNav = "        TabsSelect(win, idx);`n        win->prevSelectedTabPtr = target;`n        win->isNavigatingHistory = false;"
+          $n = ([regex]::Matches($c, [regex]::Escape($oldNav))).Count
+          if ($n -ne 2) { throw "Expected two history navigation sites, got $n" }
+          $c = $c.Replace($oldNav, $newNav)
+          Set-Content -Path $f -Value $c -NoNewline
+      - name: Refresh all numeric tab titles on structural changes
+        shell: pwsh
+        run: |
+          $f = 'src/Tabs.cpp'
+          $c = Get-Content $f -Raw
+          if (!$c.Contains('static void RefreshAllTabTitles(MainWindow* win)')) { throw 'Title helper missing' }
+          $pattern = '(?m)^([ \t]*)tabsCtrl->selectedIdx = selected \? VecFind\(tabsCtrl->tabs, selected\) : -1;\r?\n\1TabsStripGroupsChanged\(win\);'
+          $matches = [regex]::Matches($c, $pattern)
+          if ($matches.Count -ne 1) { throw "TabsSetOrder anchor count: $($matches.Count)" }
+          $m = $matches[0]
+          $indent = $m.Groups[1].Value
+          $replacement = $indent + 'tabsCtrl->selectedIdx = selected ? VecFind(tabsCtrl->tabs, selected) : -1;' + "`n" +
+                         $indent + 'RefreshAllTabTitles(win);' + "`n" + $indent + 'TabsStripGroupsChanged(win);'
+          $c = $c.Substring(0, $m.Index) + $replacement + $c.Substring($m.Index + $m.Length)
+          $start = $c.IndexOf('WindowTab* AddTabToWindow(MainWindow* win, WindowTab* tab, bool deferUpdate) {')
+          $end = $c.IndexOf('void SetTabInfoColor(', $start)
+          if ($start -lt 0 -or $end -lt 0) { throw 'AddTabToWindow bounds missing' }
+          $part = $c.Substring($start, $end - $start)
+          $oldAdd = '    ReportIf(insertedIdx == -1);'
+          if (!$part.Contains($oldAdd)) { throw 'AddTabToWindow insertion anchor missing' }
+          $part = $part.Replace($oldAdd, $oldAdd + "`n    RefreshAllTabTitles(win);")
+          $c = $c.Substring(0, $start) + $part + $c.Substring($end)
+          $oldDrag = '    StripGroupDropTab(win, ev->tab1, ev->tab2, ev->groupId);'
+          if (!$c.Contains($oldDrag)) { throw 'Tab drag anchor missing' }
+          $c = $c.Replace($oldDrag, $oldDrag + "`n    RefreshAllTabTitles(win);")
+          Set-Content -Path $f -Value $c -NoNewline
+      - name: Route tree navigation and punctuation without changing global shortcuts
+        shell: pwsh
+        run: |
+          $f = 'src/SumatraPDF.cpp'
+          $c = Get-Content $f -Raw
+          $anchor = 'HWND hwndAccel;'
+          if (([regex]::Matches($c, [regex]::Escape($anchor))).Count -ne 1) { throw 'Unexpected accelerator anchor count' }
+          if ($c.Contains('CustomTreeRoutingAfterV23')) { throw 'Tree routing already applied' }
+          $insert = @'
+          // CustomTreeRoutingAfterV23: allow the focused native TreeView to handle
+          // paging, arrows and printable keys before application accelerators.
+          if (msg.message == WM_KEYDOWN && !IsCtrlPressed() && !IsAltPressed()) {
+              MainWindow* treeWin = FindMainWindowByHwnd(msg.hwnd);
+              bool isTree = treeWin &&
+                  ((treeWin->tocTreeView && msg.hwnd == treeWin->tocTreeView->hwnd) ||
+                   (treeWin->favTreeView && msg.hwnd == treeWin->favTreeView->hwnd));
+              if (isTree) {
+                  WPARAM key = msg.wParam;
+                  bool navigation = key == VK_PRIOR || key == VK_NEXT || key == VK_HOME ||
+                                    key == VK_END || key == VK_UP || key == VK_DOWN ||
+                                    key == VK_LEFT || key == VK_RIGHT;
+                  bool printable = !IsShiftPressed() &&
+                      ((key >= 'A' && key <= 'Z') || (key >= '0' && key <= '9') ||
+                       (key >= VK_NUMPAD0 && key <= VK_NUMPAD9) || key == VK_DECIMAL ||
+                       key == VK_OEM_PERIOD || key == VK_OEM_COMMA ||
+                       key == VK_OEM_MINUS || key == VK_OEM_PLUS ||
+                       (key >= VK_OEM_1 && key <= VK_OEM_3) ||
+                       (key >= VK_OEM_4 && key <= VK_OEM_8));
+                  if (navigation || printable) return false;
+              }
+          }
+
+          '@
+          $c = $c.Replace($anchor, $insert + $anchor)
+          Set-Content -Path $f -Value $c -NoNewline
+      - name: Add tree navigation mode toggle and numeric selection
+        shell: pwsh
+        run: |
+          $f = 'src/SumatraPDF.cpp'
+          $c = Get-Content $f -Raw
+          $anchor = 'static bool MaybeTranslateAccelerator(MSG& msg) {'
+          if (!$c.Contains($anchor)) { throw 'Accelerator function not found' }
+          $helper = @'
+          // Shared between TOC and Favorites. Session-only; no settings migration.
+          bool gCustomTreeSelectionOnly = false;
+          bool gCustomNumericSelecting = false;
+          static HWND gCustomNumericTree = nullptr;
+          static ULONGLONG gCustomNumericTime = 0;
+          static int gCustomNumericValue = 0;
+          static int gCustomNumericDigits = 0;
+
+          static bool CustomTreeNavigationKey(MSG& msg) {
+              if (msg.message != WM_KEYDOWN) return false;
+              MainWindow* win = FindMainWindowByHwnd(msg.hwnd);
+              if (!win) return false;
+              HWND tree = msg.hwnd;
+              bool isTree = (win->tocTreeView && tree == win->tocTreeView->hwnd) ||
+                            (win->favTreeView && tree == win->favTreeView->hwnd);
+              if (!isTree) return false;
+              if (IsCtrlPressed() && IsShiftPressed() && !IsAltPressed() && msg.wParam == 'N') {
+                  gCustomTreeSelectionOnly = !gCustomTreeSelectionOnly;
+                  gCustomNumericDigits = 0;
+                  return true;
+              }
+              if (IsCtrlPressed() || IsAltPressed()) return false;
+              int digit = -1;
+              if (msg.wParam >= '0' && msg.wParam <= '9') digit = (int)(msg.wParam - '0');
+              if (msg.wParam >= VK_NUMPAD0 && msg.wParam <= VK_NUMPAD9)
+                  digit = (int)(msg.wParam - VK_NUMPAD0);
+              if (digit < 0) { gCustomNumericDigits = 0; return false; }
+              ULONGLONG now = GetTickCount64();
+              if (tree != gCustomNumericTree || now - gCustomNumericTime > 700 ||
+                  gCustomNumericDigits >= 2) {
+                  gCustomNumericDigits = 0;
+                  gCustomNumericValue = 0;
+              }
+              gCustomNumericTree = tree;
+              gCustomNumericTime = now;
+              gCustomNumericValue = gCustomNumericValue * 10 + digit;
+              gCustomNumericDigits++;
+              int ordinal = gCustomNumericValue;
+              if (ordinal <= 0) return true;
+              HTREEITEM item = TreeView_GetRoot(tree);
+              for (int i = 1; item && i < ordinal; i++) item = TreeView_GetNextVisible(tree, item);
+              if (item) {
+                  gCustomNumericSelecting = true;
+                  TreeView_SelectItem(tree, item);
+                  gCustomNumericSelecting = false;
+              }
+              return true;
+          }
+
+          '@
+          if ($c.Contains('CustomTreeNavigationKey(MSG& msg)')) { throw 'Numeric helper already applied' }
+          $c = $c.Replace($anchor, $helper + $anchor)
+          $call = '    if (CustomTreeNavigationKey(msg)) return true;'
+          $c = $c.Replace($anchor, $anchor + "`n" + $call)
+          Set-Content -Path $f -Value $c -NoNewline
+          $f = 'src/TableOfContents.cpp'
+          $c = Get-Content $f -Raw
+          $anchor = 'static void TocTreeSelectionChanged(TreeView::SelectionChangedEvent* ev) {'
+          if (!$c.Contains($anchor)) { throw 'TOC selection handler missing' }
+          $c = $c.Replace($anchor, 'extern bool gCustomTreeSelectionOnly;' + "`n" + 'extern bool gCustomNumericSelecting;' + "`n" + $anchor)
+          $old = '    bool shouldHandle = ev->byKeyboard || ev->byMouse;'
+          if (!$c.Contains($old)) { throw 'TOC selection guard missing' }
+          $c = $c.Replace($old, '    bool numericSelection = gCustomNumericSelecting;' + "`n" + '    bool shouldHandle = ev->byKeyboard || ev->byMouse || numericSelection;' + "`n" + '    if (gCustomTreeSelectionOnly && (ev->byKeyboard || numericSelection)) return;')
+          Set-Content -Path $f -Value $c -NoNewline
+          $f = 'src/Favorites.cpp'
+          $c = Get-Content $f -Raw
+          $anchor = 'static void FavTreeSelectionChanged(TreeView::SelectionChangedEvent* ev) {'
+          if (!$c.Contains($anchor)) { throw 'Favorites selection handler missing' }
+          $c = $c.Replace($anchor, 'extern bool gCustomTreeSelectionOnly;' + "`n" + 'extern bool gCustomNumericSelecting;' + "`n" + $anchor)
+          $old = '    if (!ev->byMouse) {'
+          if (!$c.Contains($old)) { throw 'Favorites keyboard guard missing' }
+          $c = $c.Replace($old, '    if ((!ev->byMouse && !ev->byKeyboard && !gCustomNumericSelecting) ||' + "`n" + '        (gCustomTreeSelectionOnly && (ev->byKeyboard || gCustomNumericSelecting))) {')
+          Set-Content -Path $f -Value $c -NoNewline
+      - name: Build portable Windows x64
+        shell: pwsh
+        run: bun cmd/build.ts -all
+      - name: Upload portable executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: SumatraPDF-v25-tree-navigation-candidate
+          path: out/rel64/SumatraPDF-static.exe
+          if-no-files-found: error
+          retention-days: 7
