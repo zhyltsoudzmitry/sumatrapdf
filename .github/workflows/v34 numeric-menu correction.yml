@@ -1,5 +1,5 @@
-name: SumatraPDF Custom Portable v34 integration candidate-numeric-menu-fix1
-true:
+name: SumatraPDF Custom Portable v34 integration candidate-numeric-menu-fix2
+on:
   workflow_dispatch: null
 permissions:
   contents: read
