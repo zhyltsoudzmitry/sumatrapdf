@@ -1,0 +1,889 @@
+name: v35 integration candidate-fix1
+on:
+  workflow_dispatch: null
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025-vs2026
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: oven-sh/setup-bun@v2
+    - name: Apply v4 palette patch (base)
+      shell: pwsh
+      run: '$encoded = @''
+
+        LS0tIGEvc3JjL0NvbW1hbmRQYWxldHRlLmNwcAorKysgYi9zcmMvQ29tbWFuZFBhbGV0dGUuY3Bw
+
+        CkBAIC0xNTgwLDcgKzE1ODAsNyBAQAogICAgICAgICB9CiAgICAgICAgIEl0ZW1EYXRhQ1AgZGF0
+
+        YTsKICAgICAgICAgZGF0YS5maWxlUGF0aCA9IGZzLT5maWxlUGF0aDsKLSAgICAgICAgZmlsZUhp
+
+        c3RvcnkuQXBwZW5kKHMsIGRhdGEpOworICAgICAgICBmaWxlSGlzdG9yeS5BcHBlbmQoZm10KCIl
+
+        MDJkICVzIiwgbGVuKGZpbGVIaXN0b3J5KSArIDEsIHMpLCBkYXRhKTsKICAgICB9CiB9CiAKQEAg
+
+        LTE5MTYsNCArMTkxNiwxMSBAQAogICAgICAgICByZXR1cm47CiAgICAgfQogICAgIENvbW1hbmRQ
+
+        YWxldHRlU2V0Q3VycmVudFNlbGVjdGlvbih0aGlzLCAwKTsKLX0KKyAgICAvLyBBdXRvbWF0aWNh
+
+        bGx5IG9wZW4gdGhlIHNvbGUgZmlsdGVyZWQgZG9jdW1lbnQgd2l0aG91dCB3YWl0aW5nIGZvciBF
+
+        bnRlci4KKyAgICAvLyBBbiBlbXB0eSBAIG9yICMgcXVlcnkgbXVzdCBuZXZlciB0cmlnZ2VyIHRo
+
+        aXMgYmVoYXZpb3IuCisgICAgYm9vbCB0YWJRdWVyeSA9IHN0cjo6U3RhcnRzV2l0aChmaWx0ZXIs
+
+        IFN0cihrUGFsZXR0ZVByZWZpeFRhYnMpKTsKKyAgICBib29sIGhpc3RvcnlRdWVyeSA9IHN0cjo6
+
+        U3RhcnRzV2l0aChmaWx0ZXIsIFN0cihrUGFsZXR0ZVByZWZpeEZpbGVIaXN0b3J5KSk7CisgICAg
+
+        aWYgKCh0YWJRdWVyeSB8fCBoaXN0b3J5UXVlcnkpICYmIG5JdGVtcyA9PSAxICYmIGxlbihmaWx0
+
+        ZXIpID4gMSAmJiAhc21hcnRUYWJNb2RlKSB7CisgICAgICAgIEV4ZWN1dGVDdXJyZW50U2VsZWN0
+
+        aW9uKCk7CisgICAgfQorfQotLS0gYS9zcmMvc2hhcmVkL0NvbW1hbmRQYWxldHRlQ29tbW9uLmNw
+
+        cAorKysgYi9zcmMvc2hhcmVkL0NvbW1hbmRQYWxldHRlQ29tbW9uLmNwcApAQCAtMjg0LDYgKzI4
+
+        NCw0NiBAQAogICAgIH0KIH0KIAorLy8gTnVtYmVyZWQgcm93cyBhcmUgc2VhcmNoZWQgYnkgdGhl
+
+        aXIgb3JpZ2luYWwgZmlsZW5hbWVzIGZpcnN0LgorLy8gSWYgYSBudW1lcmljIHF1ZXJ5IGhhcyBu
+
+        byBmaWxlbmFtZSBwcmVmaXggbWF0Y2gsIHVzZSBpdHMgb3JkaW5hbC4KK3N0YXRpYyB2b2lkIEZp
+
+        bHRlck51bWJlcmVkUm93cyhTdHJWZWNDUCYgcm93cywgY29uc3QgU3RyVmVjJiB3b3JkcywgU3Ry
+
+        VmVjQ1AmIG91dCwgYm9vbCBhbGxvd09yZGluYWwpIHsKKyAgICBpbnQgbiA9IGxlbihyb3dzKTsK
+
+        KyAgICBib29sIG51bWVyaWMgPSBhbGxvd09yZGluYWwgJiYgbGVuKHdvcmRzKSA9PSAxICYmIGxl
+
+        bih3b3Jkc1swXSkgPiAwOworICAgIGludCBudW1iZXIgPSAwOworICAgIGlmIChudW1lcmljKSB7
+
+        CisgICAgICAgIGZvciAoaW50IGogPSAwOyBqIDwgbGVuKHdvcmRzWzBdKTsgaisrKSB7CisgICAg
+
+        ICAgICAgICBjaGFyIGMgPSB3b3Jkc1swXS5zW2pdOworICAgICAgICAgICAgaWYgKGMgPCAnMCcg
+
+        fHwgYyA+ICc5JyB8fCBudW1iZXIgPiAxMDAwMDAwKSB7CisgICAgICAgICAgICAgICAgbnVtZXJp
+
+        YyA9IGZhbHNlOworICAgICAgICAgICAgICAgIGJyZWFrOworICAgICAgICAgICAgfQorICAgICAg
+
+        ICAgICAgbnVtYmVyID0gbnVtYmVyICogMTAgKyAoYyAtICcwJyk7CisgICAgICAgIH0KKyAgICB9
+
+        CisgICAgYm9vbCBoYXNOYW1lUHJlZml4ID0gZmFsc2U7CisgICAgaWYgKG51bWVyaWMpIHsKKyAg
+
+        ICAgICAgZm9yIChpbnQgaSA9IDA7IGkgPCBuOyBpKyspIHsKKyAgICAgICAgICAgIFN0ciByb3cg
+
+        PSByb3dzW2ldOworICAgICAgICAgICAgaW50IHNwYWNlID0gc3RyOjpJbmRleE9mQ2hhcihyb3cs
+
+        ICcgJyk7CisgICAgICAgICAgICBTdHIgbmFtZSA9IHNwYWNlID49IDAgPyBTdHIocm93LnMgKyBz
+
+        cGFjZSArIDEsIHJvdy5sZW4gLSBzcGFjZSAtIDEpIDogcm93OworICAgICAgICAgICAgaWYgKEZp
+
+        bHRlckluZGV4T2YobmFtZSwgd29yZHNbMF0sIG51bGxwdHIpID09IDApIHsKKyAgICAgICAgICAg
+
+        ICAgICBoYXNOYW1lUHJlZml4ID0gdHJ1ZTsKKyAgICAgICAgICAgICAgICBicmVhazsKKyAgICAg
+
+        ICAgICAgIH0KKyAgICAgICAgfQorICAgIH0KKyAgICBmb3IgKGludCBpID0gMDsgaSA8IG47IGkr
+
+        KykgeworICAgICAgICBTdHIgcm93ID0gcm93c1tpXTsKKyAgICAgICAgaW50IHNwYWNlID0gc3Ry
+
+        OjpJbmRleE9mQ2hhcihyb3csICcgJyk7CisgICAgICAgIFN0ciBuYW1lID0gc3BhY2UgPj0gMCA/
+
+        IFN0cihyb3cucyArIHNwYWNlICsgMSwgcm93LmxlbiAtIHNwYWNlIC0gMSkgOiByb3c7CisgICAg
+
+        ICAgIGJvb2wgbWF0Y2ggPSBudW1lcmljID8gKGhhc05hbWVQcmVmaXggPyBGaWx0ZXJJbmRleE9m
+
+        KG5hbWUsIHdvcmRzWzBdLCBudWxscHRyKSA9PSAwIDogbnVtYmVyID09IGkgKyAxKQorICAgICAg
+
+        ICAgICAgICAgICAgICAgICAgICAgIDogRmlsdGVyTWF0Y2hlcyhuYW1lLCB3b3Jkcyk7CisgICAg
+
+        ICAgIGlmIChtYXRjaCkgeworICAgICAgICAgICAgb3V0LkFwcGVuZEZyb20oJnJvd3MsIGkpOwor
+
+        ICAgICAgICB9CisgICAgfQorfQorCiAvLyAiWm9vbUluY3JlbWVudCA9IDI1IiAtPiBwYXRoICJa
+
+        b29tSW5jcmVtZW50IiwgdmFsdWUgIjI1Ii4gRmFsc2Ugd2hlbiB0aGUKIC8vIHF1ZXJ5IGlzIHN0
+
+        aWxsIG5hbWluZyBhIHNldHRpbmcsIHNvIHRoZSBsaXN0IGtlZXBzIGZpbHRlcmluZyBzZXR0aW5n
+
+        cy4KIGJvb2wgU3BsaXRTZXR0aW5nVmFsdWVRdWVyeShTdHIgcXVlcnksIFN0ciYgcGF0aCwgU3Ry
+
+        JiB2YWx1ZSkgewpAQCAtMzAyLDEzICszNDIsMTMgQEAKICAgICBJdGVtRGF0YUNQIGRhdGE7CiAg
+
+        ICAgZGF0YS50YWIgPSB0YWI7CiAgICAgaWYgKHRhYi0+SXNBYm91dFRhYigpKSB7Ci0gICAgICAg
+
+        IHRhYnMuQXBwZW5kKFRyKCJIb21lIiksIGRhdGEpOworICAgICAgICB0YWJzLkFwcGVuZChmbXQo
+
+        IiUwMmQgJXMiLCBsZW4odGFicykgKyAxLCBUcigiSG9tZSIpKSwgZGF0YSk7CiAgICAgfSBlbHNl
+
+        IHsKICAgICAgICAgYXV0byBuYW1lID0gcGF0aDo6R2V0QmFzZU5hbWVUZW1wKHRhYi0+ZmlsZVBh
+
+        dGgpOwogICAgICAgICBpZiAobGVuKG5hbWUpID09IDApIHsKICAgICAgICAgICAgIHJldHVybjsK
+
+        ICAgICAgICAgfQotICAgICAgICB0YWJzLkFwcGVuZChuYW1lLCBkYXRhKTsKKyAgICAgICAgdGFi
+
+        cy5BcHBlbmQoZm10KCIlMDJkICVzIiwgbGVuKHRhYnMpICsgMSwgbmFtZSksIGRhdGEpOwogICAg
+
+        IH0KICAgICBpZiAodGFiID09IGN1cnJUYWIpIHsKICAgICAgICAgY3VyclRhYklkeCA9IGxlbih0
+
+        YWJzKSAtIDE7CkBAIC00NDAsMTAgKzQ4MCwxMCBAQAogICAgIFNwbGl0RmlsdGVyVG9Xb3Jkcyhm
+
+        aWx0ZXIsIHNyYy5maWx0ZXJXb3Jkcyk7CiAKICAgICBpZiAoc2VhcmNoVGFicykgewotICAgICAg
+
+        ICBGaWx0ZXJTdHJpbmdzKHNyYy50YWJzLCBzcmMuZmlsdGVyV29yZHMsIG91dCk7CisgICAg
+
+        ICAgIEZpbHRlck51bWJlcmVkUm93cyhzcmMudGFicywgc3JjLmZpbHRlcldvcmRzLCBvdXQs
+
+        IG1vZGUgPT0gUGFsZXR0ZU1vZGU6OlRhYnMpOwogICAgIH0KICAgICBpZiAoc2VhcmNoSGlz
+
+        dG9yeSkgewotICAgICAgICBGaWx0ZXJTdHJpbmdzKHNyYy5maWxlSGlzdG9yeSwgc3JjLmZp
+
+        bHRlcldvcmRzLCBvdXQpOworICAgICAgICBGaWx0ZXJOdW1iZXJlZFJvd3Moc3JjLmZpbGVI
+
+        aXN0b3J5LCBzcmMuZmlsdGVyV29yZHMsIG91dCwgbW9kZSA9PSBQYWxldHRlTW9kZTo6Rmls
+
+        ZUhpc3RvcnkpOwogICAgIH0KICAgICBpZiAoc2VhcmNoQ29tbWFuZHMpIHsKICAgICAgICAg
+
+        RmlsdGVyU3RyaW5ncyhzcmMuY29tbWFuZHMsIHNyYy5maWx0ZXJXb3Jkcywgb3V0KTsK
+
+        ''@
+
+        [IO.File]::WriteAllBytes(''custom.patch'', [Convert]::FromBase64String(($encoded
+        -replace ''\s'','''')))
+
+        git apply --check custom.patch
+
+        if ($LASTEXITCODE -ne 0) { throw ''v4 base patch does not match repository
+        revision.'' }
+
+        git apply custom.patch
+
+        if ($LASTEXITCODE -ne 0) { throw ''v4 base patch failed.'' }
+
+        $cp = ''src/CommandPalette.cpp''
+
+        $c = Get-Content $cp -Raw
+
+        $old1 = ''if ((tabQuery || historyQuery) && nItems == 1 && len(filter) > 1
+        && !smartTabMode) {''
+
+        $new1 = "bool singleDigit = len(filter) == 2 && filter.s[1] >= ''0'' && filter.s[1]
+        <= ''9'';`n    if ((tabQuery || historyQuery) && nItems == 1 && len(filter)
+        > 1 && !smartTabMode) {"
+
+        if (-not $c.Contains($old1)) { throw ''v4 delta 1: pattern not found in CommandPalette.cpp''
+        }
+
+        $c = $c.Replace($old1, $new1)
+
+        Set-Content -Path $cp -Value $c -NoNewline
+
+        $cpc = ''src/shared/CommandPaletteCommon.cpp''
+
+        $c = Get-Content $cpc -Raw
+
+        $pat = ''bool match = numeric \? \(hasNamePrefix \? FilterIndexOf\(name, words\[0\],
+        nullptr\) == 0 : number == i \+ 1\)\s*:\s*FilterMatches\(name, words\);''
+
+        if ($c -notmatch $pat) { throw ''v4 delta 2: pattern not found in CommandPaletteCommon.cpp''
+        }
+
+        $rep = "bool singleDigit = numeric && len(words[0]) == 1;`n        bool ordinalPrefix
+        = singleDigit && (row.s[0] == words[0].s[0] || number == i + 1);`n        bool
+        match = singleDigit ? (ordinalPrefix || FilterIndexOf(name, words[0], nullptr)
+        == 0)`n                    : numeric ? (hasNamePrefix ? FilterIndexOf(name,
+        words[0], nullptr) == 0 : number == i + 1)`n                              :
+        FilterMatches(name, words);"
+
+        $c = [regex]::Replace($c, $pat, $rep)
+
+        Set-Content -Path $cpc -Value $c -NoNewline
+
+        '
+    - name: Apply Objective 3.2 + 3.4 (numeric titles, auto-refresh, pointer tab history)
+      shell: pwsh
+      run: "$f = 'src/Tabs.cpp'\n$c = Get-Content $f -Raw\n$pat = '(?m)^([ \\t]*)(Str|TempStr|AutoFreeStr)\\\
+        s+title\\s*=\\s*tab->GetTabTitle\\(\\);'\nif ($c -match $pat) {\n  $c = [regex]::Replace($c,\
+        \ $pat, '$1$2 title = fmt(\"%02d\", idx + 1);', 1)\n  Write-Host '3.2 title\
+        \ format applied'\n} else {\n  throw '3.2: title pattern not found in Tabs.cpp'\n\
+        }\nif ($c -notmatch 'RefreshAllTabTitles') {\n  $idx = $c.IndexOf('static\
+        \ void UpdateTabTitle')\n  if ($idx -lt 0) { $idx = $c.IndexOf('void UpdateTabTitle')\
+        \ }\n  if ($idx -lt 0) { throw 'UpdateTabTitle anchor not found in Tabs.cpp'\
+        \ }\n  $startBrace = $c.IndexOf('{', $idx)\n  $depth = 0; $endBrace = -1\n\
+        \  for ($i = $startBrace; $i -lt $c.Length; $i++) {\n    if ($c[$i] -eq '{')\
+        \ { $depth++ }\n    elseif ($c[$i] -eq '}') { $depth--; if ($depth -eq 0)\
+        \ { $endBrace = $i; break } }\n  }\n  if ($endBrace -lt 0) { throw 'UpdateTabTitle\
+        \ closing brace not found' }\n  $helperLines = @(\n    '',\n    'static void\
+        \ RefreshAllTabTitles(MainWindow* win) {',\n    '    if (!win) { return; }',\n\
+        \    '    int n = len(win->Tabs());',\n    '    for (int i = 0; i < n; i++)\
+        \ {',\n    '        WindowTab* t = win->Tabs()[i];',\n    '        if (t)\
+        \ { UpdateTabTitle(t); }',\n    '    }',\n    '}',\n    'static int FindTabIndexByPtr(MainWindow*\
+        \ win, WindowTab* target) {',\n    '    if (!win || !target) { return -1;\
+        \ }',\n    '    int n = len(win->Tabs());',\n    '    for (int i = 0; i <\
+        \ n; i++) {',\n    '        if (win->Tabs()[i] == target) { return i; }',\n\
+        \    '    }',\n    '    return -1;',\n    '}',\n    'void TabHistoryGoBack(MainWindow*\
+        \ win) {',\n    '    if (!win) { return; }',\n    '    while (!win->myTabHistoryPtrs.empty())\
+        \ {',\n    '        WindowTab* target = win->myTabHistoryPtrs.back();',\n\
+        \    '        win->myTabHistoryPtrs.pop_back();',\n    '        int idx =\
+        \ FindTabIndexByPtr(win, target);',\n    '        if (idx < 0) { continue;\
+        \ }',\n    '        if (win->prevSelectedTabPtr && win->prevSelectedTabPtr\
+        \ != target) {',\n    '            win->myTabForwardPtrs.push_back(win->prevSelectedTabPtr);',\n\
+        \    '        }',\n    '        win->isNavigatingHistory = true;',\n    '\
+        \        TabsSelect(win, idx);',\n    '        return;',\n    '    }',\n \
+        \   '}',\n    'void TabHistoryGoForward(MainWindow* win) {',\n    '    if\
+        \ (!win) { return; }',\n    '    while (!win->myTabForwardPtrs.empty()) {',\n\
+        \    '        WindowTab* target = win->myTabForwardPtrs.back();',\n    ' \
+        \       win->myTabForwardPtrs.pop_back();',\n    '        int idx = FindTabIndexByPtr(win,\
+        \ target);',\n    '        if (idx < 0) { continue; }',\n    '        if (win->prevSelectedTabPtr\
+        \ && win->prevSelectedTabPtr != target) {',\n    '            win->myTabHistoryPtrs.push_back(win->prevSelectedTabPtr);',\n\
+        \    '        }',\n    '        win->isNavigatingHistory = true;',\n    '\
+        \        TabsSelect(win, idx);',\n    '        return;',\n    '    }',\n \
+        \   '}',\n    ''\n  )\n  $helper = $helperLines -join \"`n\"\n  $c = $c.Insert($endBrace\
+        \ + 1, $helper)\n  Write-Host 'RefreshAllTabTitles + pointer history helpers\
+        \ inserted'\n}\n$selPat = '(?s)(static\\s+void\\s+MainWindowTabSelectionChanged\\\
+        s*\\([^)]*\\)\\s*\\{).*?(LoadModelIntoTab\\(tab\\);)'\n$selMatch = [regex]::Match($c,\
+        \ $selPat)\nif ($selMatch.Success) {\n  $sigPart = $selMatch.Groups[1].Value\n\
+        \  $loadPart = $selMatch.Groups[2].Value\n  $newBodyLines = @(\n    '    int\
+        \ currentIdx = win->tabsCtrl->GetSelected();',\n    '    WindowTab* tab =\
+        \ (currentIdx >= 0 && currentIdx < len(win->Tabs())) ? win->Tabs()[currentIdx]\
+        \ : nullptr;',\n    '    RefreshAllTabTitles(win);',\n    '    if (!win->isNavigatingHistory\
+        \ && win->prevSelectedTabPtr && win->prevSelectedTabPtr != tab) {',\n    '\
+        \        win->myTabHistoryPtrs.push_back(win->prevSelectedTabPtr);',\n   \
+        \ '        win->myTabForwardPtrs.clear();',\n    '    }',\n    '    win->isNavigatingHistory\
+        \ = false;',\n    '    win->prevSelectedTabPtr = tab;',\n    '    ' + $loadPart\n\
+        \  )\n  $newBody = $newBodyLines -join \"`n\"\n  $c = $c.Substring(0, $selMatch.Index)\
+        \ + $sigPart + \"`n\" + $newBody + $c.Substring($selMatch.Index + $selMatch.Length)\n\
+        \  Write-Host 'MainWindowTabSelectionChanged replaced (pointer history + refresh)'\n\
+        } else {\n  Write-Warning 'MainWindowTabSelectionChanged pattern not found\
+        \ in Tabs.cpp'\n}\n$insertPoints = @()\n$fnNames = @('RemoveTab','TabsRemove','TabsClose','CloseTab','SwapTabs','TabsSwap','MoveTab','TabsMove','TabsOnMove','TabsOnDrag','AddTab','TabsAppend','AppendTab','AddTabToWindow','TabsOnChangedDoc','TabsInsert','TabsOnDrop','DragTab','OnTabDrag')\n\
+        foreach ($fn in $fnNames) {\n  $m = [regex]::Match($c, \"(?m)^[^\\n]*\\b$fn\\\
+        s*\\(([^)]*)\\)[^{]*\\{\")\n  if ($m.Success) {\n    $sig = $m.Groups[1].Value\n\
+        \    $sb = $c.IndexOf('{', $m.Index)\n    $d = 0; $eb = -1\n    for ($i =\
+        \ $sb; $i -lt $c.Length; $i++) {\n      if ($c[$i] -eq '{') { $d++ }\n   \
+        \   elseif ($c[$i] -eq '}') { $d--; if ($d -eq 0) { $eb = $i; break } }\n\
+        \    }\n    if ($eb -gt 0) {\n      $body = $c.Substring($sb, $eb - $sb)\n\
+        \      if ($body -notmatch 'RefreshAllTabTitles' -and $body -notmatch 'UpdateTabTitle')\
+        \ {\n        $wm = [regex]::Match($sig, 'MainWindow\\s*\\*\\s*([A-Za-z_][A-Za-z0-9_]*)')\n\
+        \        $tm = [regex]::Match($sig, 'WindowTab\\s*\\*\\s*([A-Za-z_][A-Za-z0-9_]*)')\n\
+        \        if ($wm.Success) {\n          $insertPoints += [pscustomobject]@{\
+        \ Pos = $eb; Text = \"    RefreshAllTabTitles($($wm.Groups[1].Value));`n\"\
+        \ }\n        } elseif ($tm.Success) {\n          $insertPoints += [pscustomobject]@{\
+        \ Pos = $eb; Text = \"    if ($($tm.Groups[1].Value) && $($tm.Groups[1].Value)->win)\
+        \ { RefreshAllTabTitles($($tm.Groups[1].Value)->win); }`n\" }\n        }\n\
+        \      }\n    }\n  }\n}\n$seen = @{}\nforeach ($ip in ($insertPoints | Sort-Object\
+        \ Pos -Descending)) {\n  if (-not $seen.ContainsKey($ip.Pos)) {\n    $seen[$ip.Pos]\
+        \ = 1\n    $c = $c.Insert($ip.Pos, $ip.Text)\n  }\n}\nSet-Content -Path $f\
+        \ -Value $c -NoNewline\n"
+    - name: Apply Objective 3.4a (MainWindow pointer history fields)
+      shell: pwsh
+      run: "$f1 = 'src/MainWindow.h'\n$c1 = Get-Content $f1 -Raw\nif ($c1 -notmatch\
+        \ '#include\\s*<vector>') {\n  $c1 = \"#include <vector>`n\" + $c1\n}\nif\
+        \ ($c1 -match 'myTabHistoryPtrs') {\n  Write-Host 'MainWindow.h pointer fields\
+        \ already present'\n} else {\n  $pat1 = '(?m)^([ \\t]*)(WindowTab\\*\\s+currentTabTemp\\\
+        s*=\\s*nullptr;.*)$'\n  $m1 = [regex]::Match($c1, $pat1)\n  if ($m1.Success)\
+        \ {\n    $indent = $m1.Groups[1].Value\n    $fields = @(\n      'WindowTab*\
+        \ prevSelectedTabPtr = nullptr;',\n      'std::vector<WindowTab*> myTabHistoryPtrs;',\n\
+        \      'std::vector<WindowTab*> myTabForwardPtrs;',\n      'bool isNavigatingHistory\
+        \ = false;'\n    )\n    $insert = \"`n\" + (($fields | ForEach-Object { \"\
+        $indent$_\" }) -join \"`n\")\n    $c1 = $c1.Substring(0, $m1.Index) + $m1.Value\
+        \ + $insert + $c1.Substring($m1.Index + $m1.Length)\n    Set-Content -Path\
+        \ $f1 -Value $c1 -NoNewline\n    Write-Host 'MainWindow.h pointer fields inserted'\n\
+        \  } else {\n    throw 'MainWindow.h: currentTabTemp line not found'\n  }\n\
+        }\n"
+    - name: Declare history functions in header
+      shell: pwsh
+      run: "$headers = Get-ChildItem -Path src -Recurse -Filter *.h\n$done = $false\n\
+        foreach ($h in $headers) {\n  $t = Get-Content $h.FullName -Raw\n  $m = [regex]::Match($t,\
+        \ '(?m)^[^\\n]*\\bTabsSelect\\s*\\([^\\n]*$')\n  if ($m.Success) {\n    if\
+        \ ($t -notmatch 'TabHistoryGoBack') {\n      $decl = \"`nvoid TabHistoryGoBack(MainWindow*\
+        \ win);`nvoid TabHistoryGoForward(MainWindow* win);`n\"\n      $t = $t.Insert($m.Index\
+        \ + $m.Length, $decl)\n      Set-Content -Path $h.FullName -Value $t -NoNewline\n\
+        \      Write-Host \"Declarations inserted in $($h.Name)\"\n    } else {\n\
+        \      Write-Host \"Declarations already present in $($h.Name)\"\n    }\n\
+        \    $done = $true\n    break\n  }\n}\nif (-not $done) { throw 'Header with\
+        \ TabsSelect declaration not found' }\n"
+    - name: Apply Objective 3.5 (Ctrl+Z/Ctrl+X in MaybeTranslateAccelerator)
+      shell: pwsh
+      run: "$f = 'src/SumatraPDF.cpp'\nif (-not (Test-Path $f)) { throw 'src/SumatraPDF.cpp\
+        \ not found' }\n$c = Get-Content $f -Raw\nif ($c -notmatch 'static bool IsEditingTextFocusCustom\\\
+        (\\)') {\n  $helperLines = @(\n    'static bool IsEditingTextFocusCustom()\
+        \ {',\n    '    HWND h = GetFocus();',\n    '    if (!h) { return false; }',\n\
+        \    '    wchar_t cls[64] = {};',\n    '    GetClassNameW(h, cls, 64);',\n\
+        \    '    if (wcscmp(cls, L\"Edit\") == 0) { return true; }',\n    '    if\
+        \ (wcsstr(cls, L\"RichEdit\") != nullptr) { return true; }',\n    '    if\
+        \ (wcsstr(cls, L\"Scintilla\") != nullptr) { return true; }',\n    '    return\
+        \ false;',\n    '}',\n    ''\n  )\n  $helper = ($helperLines -join \"`n\"\
+        ) + \"`n\"\n  $anchorFn = 'static bool MaybeTranslateAccelerator(MSG& msg)\
+        \ {'\n  if ($c -notmatch [regex]::Escape($anchorFn)) { throw 'MaybeTranslateAccelerator\
+        \ not found in SumatraPDF.cpp' }\n  $c = $c.Replace($anchorFn, $helper + $anchorFn)\n\
+        \  Write-Host 'IsEditingTextFocusCustom inserted before MaybeTranslateAccelerator'\n\
+        }\nif ($c -notmatch 'TabHistoryGoBack\\(win\\)') {\n  $accelAnchor = 'HWND\
+        \ hwndAccel;'\n  if ($c -notmatch [regex]::Escape($accelAnchor)) { throw 'HWND\
+        \ hwndAccel; anchor not found in MaybeTranslateAccelerator' }\n  $interceptLines\
+        \ = @(\n    '    // Custom: Ctrl+Z / Ctrl+X for tab navigation history (when\
+        \ not editing text)',\n    '    if (msg.message == WM_KEYDOWN && IsCtrlPressed()\
+        \ && !IsAltPressed() && !IsShiftPressed() &&',\n    \"        (msg.wParam\
+        \ == 'Z' || msg.wParam == 'X')) {\",\n    '        MainWindow* win = FindMainWindowByHwnd(msg.hwnd);',\n\
+        \    '        bool isFrameOrCanvas = win && (msg.hwnd == win->hwndFrame ||\
+        \ msg.hwnd == win->hwndCanvas);',\n    '        if (isFrameOrCanvas && !IsEditingTextFocusCustom())\
+        \ {',\n    \"            if (msg.wParam == 'Z' && !win->myTabHistoryPtrs.empty())\
+        \ {\",\n    '                gIgnoreRepeatKey = msg.wParam;',\n    '     \
+        \           TabHistoryGoBack(win);',\n    '                return true;',\n\
+        \    '            }',\n    \"            if (msg.wParam == 'X' && !win->myTabForwardPtrs.empty())\
+        \ {\",\n    '                gIgnoreRepeatKey = msg.wParam;',\n    '     \
+        \           TabHistoryGoForward(win);',\n    '                return true;',\n\
+        \    '            }',\n    '        }',\n    '    }',\n    ''\n  )\n  $intercept\
+        \ = ($interceptLines -join \"`n\") + \"`n\"\n  $idx = $c.IndexOf($accelAnchor)\n\
+        \  $c = $c.Substring(0, $idx) + $intercept + $c.Substring($idx)\n  Write-Host\
+        \ 'Ctrl+Z / Ctrl+X intercept inserted in MaybeTranslateAccelerator'\n} else\
+        \ {\n  Write-Host 'TabHistory intercept already present'\n}\nSet-Content -Path\
+        \ $f -Value $c -NoNewline\n"
+    - name: Apply TOC synchronization and tree keyboard routing
+      shell: pwsh
+      run: "$f = 'src/SumatraPDF.cpp'\n$c = Get-Content $f -Raw\n$anchor = 'HWND hwndAccel;'\n\
+        if ($c.Contains('Let the focused native tree handle incremental type-to-select'))\
+        \ { throw 'Tree routing already applied' }\nif (!$c.Contains($anchor)) { throw\
+        \ 'Accelerator anchor missing' }\n$insert = @'\n// Let the focused native\
+        \ tree handle incremental type-to-select.\nif (msg.message == WM_KEYDOWN &&\
+        \ !IsCtrlPressed() && !IsAltPressed() && !IsShiftPressed() &&\n    ((msg.wParam\
+        \ >= 'A' && msg.wParam <= 'Z') ||\n     (msg.wParam >= '0' && msg.wParam <=\
+        \ '9'))) {\n    MainWindow* treeWin = FindMainWindowByHwnd(msg.hwnd);\n  \
+        \  if (treeWin && ((treeWin->tocTreeView && msg.hwnd == treeWin->tocTreeView->hwnd)\
+        \ ||\n                    (treeWin->favTreeView && msg.hwnd == treeWin->favTreeView->hwnd)))\
+        \ {\n        return false;\n    }\n}\n\n'@\n$c = $c.Replace($anchor, $insert\
+        \ + '    ' + $anchor)\nSet-Content -Path $f -Value $c -NoNewline\n$f = 'src/TableOfContents.cpp'\n\
+        $c = Get-Content $f -Raw\n$anchor = '    TreeItem toSelect = (TreeItem)FindVisibleParentTreeItem(treeView,\
+        \ item);'\nif ($c.Contains('Expand the matching bookmark')) { throw 'TOC synchronization\
+        \ already applied' }\nif (!$c.Contains($anchor)) { throw 'TOC selection anchor\
+        \ missing' }\n$insert = @'\n// Expand the matching bookmark's ancestors as\
+        \ the page changes.\nif (item) {\n    HTREEITEM handle = treeView->GetHandleByTreeItem((TreeItem)item);\n\
+        \    if (handle) {\n        TreeView_EnsureVisible(treeView->hwnd, handle);\n\
+        \    }\n}\n'@\n$c = $c.Replace($anchor, $insert + $anchor)\nSet-Content -Path\
+        \ $f -Value $c -NoNewline\n"
+    - name: Repair programmatic tab selection history
+      shell: pwsh
+      run: "$f = 'src/Tabs.cpp'\n$c = Get-Content $f -Raw\n$start = $c.IndexOf('void\
+        \ TabsSelect(MainWindow* win, int tabIndex) {')\n$end = $c.IndexOf('void CloseAllTabs(MainWindow*\
+        \ win)', $start)\nif ($start -lt 0 -or $end -lt 0) { throw 'TabsSelect bounds\
+        \ missing' }\n$part = $c.Substring($start, $end - $start)\n$old = '    WindowTab*\
+        \ tab = tabs[tabIndex];'\nif (([regex]::Matches($part, [regex]::Escape($old))).Count\
+        \ -ne 1) { throw 'TabsSelect target anchor missing or duplicated' }\n$new\
+        \ = @'\nWindowTab* tab = tabs[tabIndex];\nif (!win->isNavigatingHistory &&\
+        \ win->prevSelectedTabPtr && win->prevSelectedTabPtr != tab &&\n    FindTabIndexByPtr(win,\
+        \ win->prevSelectedTabPtr) >= 0) {\n    win->myTabHistoryPtrs.push_back(win->prevSelectedTabPtr);\n\
+        \    win->myTabForwardPtrs.clear();\n}\nwin->prevSelectedTabPtr = tab;\nwin->isNavigatingHistory\
+        \ = false;\n'@\n$part = $part.Replace($old, $new.TrimEnd())\n$c = $c.Substring(0,\
+        \ $start) + $part + $c.Substring($end)\n$oldNav = '        TabsSelect(win,\
+        \ idx);'\n$newNav = \"        TabsSelect(win, idx);`n        win->prevSelectedTabPtr\
+        \ = target;`n        win->isNavigatingHistory = false;\"\n$n = ([regex]::Matches($c,\
+        \ [regex]::Escape($oldNav))).Count\nif ($n -ne 2) { throw \"Expected two history\
+        \ navigation sites, got $n\" }\n$c = $c.Replace($oldNav, $newNav)\nSet-Content\
+        \ -Path $f -Value $c -NoNewline\n"
+    - name: Refresh all numeric tab titles on structural changes
+      shell: pwsh
+      run: "$f = 'src/Tabs.cpp'\n$c = Get-Content $f -Raw\nif (!$c.Contains('static\
+        \ void RefreshAllTabTitles(MainWindow* win)')) { throw 'Title helper missing'\
+        \ }\n$pattern = '(?m)^([ \\t]*)tabsCtrl->selectedIdx = selected \\? VecFind\\\
+        (tabsCtrl->tabs, selected\\) : -1;\\r?\\n\\1TabsStripGroupsChanged\\(win\\\
+        );'\n$matches = [regex]::Matches($c, $pattern)\nif ($matches.Count -ne 1)\
+        \ { throw \"TabsSetOrder anchor count: $($matches.Count)\" }\n$m = $matches[0]\n\
+        $indent = $m.Groups[1].Value\n$replacement = $indent + 'tabsCtrl->selectedIdx\
+        \ = selected ? VecFind(tabsCtrl->tabs, selected) : -1;' + \"`n\" +\n     \
+        \          $indent + 'RefreshAllTabTitles(win);' + \"`n\" + $indent + 'TabsStripGroupsChanged(win);'\n\
+        $c = $c.Substring(0, $m.Index) + $replacement + $c.Substring($m.Index + $m.Length)\n\
+        $start = $c.IndexOf('WindowTab* AddTabToWindow(MainWindow* win, WindowTab*\
+        \ tab, bool deferUpdate) {')\n$end = $c.IndexOf('void SetTabInfoColor(', $start)\n\
+        if ($start -lt 0 -or $end -lt 0) { throw 'AddTabToWindow bounds missing' }\n\
+        $part = $c.Substring($start, $end - $start)\n$oldAdd = '    ReportIf(insertedIdx\
+        \ == -1);'\nif (!$part.Contains($oldAdd)) { throw 'AddTabToWindow insertion\
+        \ anchor missing' }\n$part = $part.Replace($oldAdd, $oldAdd + \"`n    RefreshAllTabTitles(win);\"\
+        )\n$c = $c.Substring(0, $start) + $part + $c.Substring($end)\n$oldDrag = '\
+        \    StripGroupDropTab(win, ev->tab1, ev->tab2, ev->groupId);'\nif (!$c.Contains($oldDrag))\
+        \ { throw 'Tab drag anchor missing' }\n$c = $c.Replace($oldDrag, $oldDrag\
+        \ + \"`n    RefreshAllTabTitles(win);\")\nSet-Content -Path $f -Value $c -NoNewline\n"
+    - name: Route tree navigation and punctuation without changing global shortcuts
+      shell: pwsh
+      run: "$f = 'src/SumatraPDF.cpp'\n$c = Get-Content $f -Raw\n$anchor = 'HWND hwndAccel;'\n\
+        if (([regex]::Matches($c, [regex]::Escape($anchor))).Count -ne 1) { throw\
+        \ 'Unexpected accelerator anchor count' }\nif ($c.Contains('CustomTreeRoutingAfterV23'))\
+        \ { throw 'Tree routing already applied' }\n$insert = @'\n// CustomTreeRoutingAfterV23:\
+        \ allow the focused native TreeView to handle\n// paging, arrows and printable\
+        \ keys before application accelerators.\nif (msg.message == WM_KEYDOWN &&\
+        \ !IsCtrlPressed() && !IsAltPressed()) {\n    MainWindow* treeWin = FindMainWindowByHwnd(msg.hwnd);\n\
+        \    bool isTree = treeWin &&\n        ((treeWin->tocTreeView && msg.hwnd\
+        \ == treeWin->tocTreeView->hwnd) ||\n         (treeWin->favTreeView && msg.hwnd\
+        \ == treeWin->favTreeView->hwnd));\n    if (isTree) {\n        WPARAM key\
+        \ = msg.wParam;\n        bool navigation = key == VK_PRIOR || key == VK_NEXT\
+        \ || key == VK_HOME ||\n                          key == VK_END || key ==\
+        \ VK_UP || key == VK_DOWN ||\n                          key == VK_LEFT ||\
+        \ key == VK_RIGHT;\n        bool printable = !IsShiftPressed() &&\n      \
+        \      ((key >= 'A' && key <= 'Z') || (key >= '0' && key <= '9') ||\n    \
+        \         (key >= VK_NUMPAD0 && key <= VK_NUMPAD9) || key == VK_DECIMAL ||\n\
+        \             key == VK_OEM_PERIOD || key == VK_OEM_COMMA ||\n           \
+        \  key == VK_OEM_MINUS || key == VK_OEM_PLUS ||\n             (key >= VK_OEM_1\
+        \ && key <= VK_OEM_3) ||\n             (key >= VK_OEM_4 && key <= VK_OEM_8));\n\
+        \        if (navigation || printable) return false;\n    }\n}\n\n'@\n$c =\
+        \ $c.Replace($anchor, $insert + $anchor)\nSet-Content -Path $f -Value $c -NoNewline\n"
+    - name: Add tree navigation mode toggle and numeric selection
+      shell: pwsh
+      run: "$f = 'src/SumatraPDF.cpp'\n$c = Get-Content $f -Raw\n$anchor = 'static\
+        \ bool MaybeTranslateAccelerator(MSG& msg) {'\nif (!$c.Contains($anchor))\
+        \ { throw 'Accelerator function not found' }\n$helper = @'\n// Shared between\
+        \ TOC and Favorites. Session-only; no settings migration.\nbool gCustomTreeSelectionOnly\
+        \ = false;\nbool gCustomNumericSelecting = false;\nstatic HWND gCustomNumericTree\
+        \ = nullptr;\nstatic ULONGLONG gCustomNumericTime = 0;\nstatic int gCustomNumericValue\
+        \ = 0;\nstatic int gCustomNumericDigits = 0;\n\nstatic bool CustomTreeNavigationKey(MSG&\
+        \ msg) {\n    static ULONGLONG lastTextTime = 0;\n    static HWND lastTextTree\
+        \ = nullptr;\n    if (msg.message == WM_CHAR && msg.wParam >= 32) {\n    \
+        \    if (!((msg.wParam >= '0' && msg.wParam <= '9') || msg.wParam == L'.'))\
+        \ {\n            lastTextTree = msg.hwnd;\n            lastTextTime = GetTickCount64();\n\
+        \        }\n        return false;\n    }\n    if (msg.message != WM_KEYDOWN)\
+        \ return false;\n    MainWindow* win = FindMainWindowByHwnd(msg.hwnd);\n \
+        \   if (!win) return false;\n    HWND tree = msg.hwnd;\n    bool isTree =\
+        \ (win->tocTreeView && tree == win->tocTreeView->hwnd) ||\n              \
+        \    (win->favTreeView && tree == win->favTreeView->hwnd);\n    if (!isTree)\
+        \ return false;\n    SetPropW(tree, L\"SumatraNumericTree\", (HANDLE)1);\n\
+        \    // Keyboard context menu: use the same WM_CONTEXTMENU path as right-click.\n\
+        \    if ((msg.wParam == VK_F10 && IsShiftPressed() && !IsCtrlPressed() &&\
+        \ !IsAltPressed()) ||\n        (msg.wParam == VK_APPS && !IsCtrlPressed()\
+        \ && !IsAltPressed())) {\n        // Let the TreeView's parent receive the\
+        \ native context-menu notification.\n        // The existing TOC/Favorites\
+        \ callbacks resolve the selected item for (-1,-1).\n        HWND parent =\
+        \ GetParent(tree);\n        if (parent) SendMessageW(parent, WM_CONTEXTMENU,\
+        \ (WPARAM)tree, (LPARAM)-1);\n        return true;\n    }\n    if (IsCtrlPressed()\
+        \ && IsAltPressed() && !IsShiftPressed() && msg.wParam == 'S') {\n       \
+        \ gCustomTreeSelectionOnly = !gCustomTreeSelectionOnly;\n        gCustomNumericDigits\
+        \ = 0;\n        return true;\n    }\n    if (!IsCtrlPressed() && !IsAltPressed()\
+        \ && !IsShiftPressed() && msg.wParam == VK_SPACE) {\n        gCustomNumericDigits\
+        \ = 0;\n        win->Focus();\n        return true;\n    }\n    if (IsCtrlPressed()\
+        \ || IsAltPressed()) return false;\n    int digit = -1;\n    if (msg.wParam\
+        \ >= '0' && msg.wParam <= '9') digit = (int)(msg.wParam - '0');\n    if (msg.wParam\
+        \ >= VK_NUMPAD0 && msg.wParam <= VK_NUMPAD9)\n        digit = (int)(msg.wParam\
+        \ - VK_NUMPAD0);\n    if (digit >= 0) return false; // WM_CHAR is handled\
+        \ by TreeView.\n    if (digit < 0) { gCustomNumericDigits = 0; return false;\
+        \ }\n    if (lastTextTree == tree && GetTickCount64() - lastTextTime <= 1100)\
+        \ {\n        gCustomNumericDigits = 0;\n        return false;\n    }\n   \
+        \ ULONGLONG now = GetTickCount64();\n    if (tree != gCustomNumericTree ||\
+        \ now - gCustomNumericTime > 450 ||\n        gCustomNumericDigits >= 2) {\n\
+        \        gCustomNumericDigits = 0;\n        gCustomNumericValue = 0;\n   \
+        \ }\n    gCustomNumericTree = tree;\n    gCustomNumericTime = now;\n    gCustomNumericValue\
+        \ = gCustomNumericValue * 10 + digit;\n    gCustomNumericDigits++;\n    int\
+        \ ordinal = gCustomNumericValue;\n    if (ordinal <= 0) return true;\n   \
+        \ HTREEITEM item = TreeView_GetFirstVisible(tree);\n    for (int i = 1; item\
+        \ && i < ordinal; i++) item = TreeView_GetNextVisible(tree, item);\n    if\
+        \ (item) {\n        RECT row{};\n        RECT client{};\n        if (!TreeView_GetItemRect(tree,\
+        \ item, &row, FALSE) ||\n            !GetClientRect(tree, &client) || row.top\
+        \ >= client.bottom) return true;\n        gCustomNumericSelecting = true;\n\
+        \        TreeView_SelectItem(tree, item);\n        gCustomNumericSelecting\
+        \ = false;\n    }\n    return true;\n}\n\n'@\nif ($c.Contains('CustomTreeNavigationKey(MSG&\
+        \ msg)')) { throw 'Numeric helper already applied' }\n$c = $c.Replace($anchor,\
+        \ $helper + $anchor)\n$call = '    if (CustomTreeNavigationKey(msg)) return\
+        \ true;'\n$c = $c.Replace($anchor, $anchor + \"`n\" + $call)\nSet-Content\
+        \ -Path $f -Value $c -NoNewline\n$f = 'src/TableOfContents.cpp'\n$c = Get-Content\
+        \ $f -Raw\n$anchor = 'static void TocTreeSelectionChanged(TreeView::SelectionChangedEvent*\
+        \ ev) {'\nif (!$c.Contains($anchor)) { throw 'TOC selection handler missing'\
+        \ }\n$c = $c.Replace($anchor, 'extern bool gCustomTreeSelectionOnly;' + \"\
+        `n\" + 'extern bool gCustomNumericSelecting;' + \"`n\" + $anchor)\n$old =\
+        \ '    bool shouldHandle = ev->byKeyboard || ev->byMouse;'\nif (!$c.Contains($old))\
+        \ { throw 'TOC selection guard missing' }\n$c = $c.Replace($old, '    bool\
+        \ numericSelection = gCustomNumericSelecting;' + \"`n\" + '    bool shouldHandle\
+        \ = ev->byKeyboard || ev->byMouse || numericSelection;' + \"`n\" + '    if\
+        \ (gCustomTreeSelectionOnly && (ev->byKeyboard || numericSelection)) return;')\n\
+        Set-Content -Path $f -Value $c -NoNewline\n$f = 'src/Favorites.cpp'\n$c =\
+        \ Get-Content $f -Raw\n$anchor = 'static void FavTreeSelectionChanged(TreeView::SelectionChangedEvent*\
+        \ ev) {'\nif (!$c.Contains($anchor)) { throw 'Favorites selection handler\
+        \ missing' }\n$c = $c.Replace($anchor, 'extern bool gCustomTreeSelectionOnly;'\
+        \ + \"`n\" + 'extern bool gCustomNumericSelecting;' + \"`n\" + $anchor)\n\
+        $old = '    if (!ev->byMouse) {'\nif (!$c.Contains($old)) { throw 'Favorites\
+        \ keyboard guard missing' }\n$c = $c.Replace($old, '    if (!ev->byMouse)\
+        \ {')\nSet-Content -Path $f -Value $c -NoNewline\n"
+    - name: Apply TreeView filename search and visible numbering
+      shell: pwsh
+      run: '$encoded = @''
+
+        LS0tIGEvc3JjL2d1aS93aW4vVHJlZVZpZXcuY3BwCisrKyBiL3NyYy9ndWkvd2luL1RyZWVWaWV3LmNwcApAQCAtMjczLDYgKzI3Myw0NyBAQAogICAgICAgICB9CiAgICAgfQogCisgICAgLy8gS2VlcCBhIGNoYXJhY3Rlci1iYXNlZCBwcmVmaXg7IG5hdGl2ZSBUcmVlVmlldyB0eXBlLWFoZWFkIGRvZXMgbm90CisgICAgLy8gcmVsaWFibHkgcmV0YWluIHRoZSBwZXJpb2QgaW4gZmlsZW5hbWVzLiBPbmx5IHRha2Ugb3ZlciBhZnRlciBhIGRvdC4KKyAgICBpZiAobXNnID09IFdNX0NIQVIgJiYgd3BhcmFtID49IDMyICYmIHdwYXJhbSAhPSAxMjcpIHsKKyAgICAgICAgc3RhdGljIEhXTkQgc2VhcmNoVHJlZSA9IG51bGxwdHI7CisgICAgICAgIHN0YXRpYyBVTE9OR0xPTkcgc2VhcmNoVGltZSA9IDA7CisgICAgICAgIHN0YXRpYyB3Y2hhcl90IHF1ZXJ5WzI1Nl0gPSB7fTsKKyAgICAgICAgc3RhdGljIGludCBxdWVyeUxlbiA9IDA7CisgICAgICAgIHN0YXRpYyBib29sIGN1c3RvbURvdCA9IGZhbHNlOworICAgICAgICBVTE9OR0xPTkcgbm93ID0gR2V0VGlja0NvdW50NjQoKTsKKyAgICAgICAgaWYgKHNlYXJjaFRyZWUgIT0gaHduZCB8fCBub3cgLSBzZWFyY2hUaW1lID4gMTEwMCkgeworICAgICAgICAgICAgcXVlcnlMZW4gPSAwOworICAgICAgICAgICAgY3VzdG9tRG90ID0gZmFsc2U7CisgICAgICAgIH0KKyAgICAgICAgc2VhcmNoVHJlZSA9IGh3bmQ7CisgICAgICAgIHNlYXJjaFRpbWUgPSBub3c7CisgICAgICAgIGlmIChxdWVyeUxlbiA8IDI1NCkgeworICAgICAgICAgICAgcXVlcnlbcXVlcnlMZW4rK10gPSAod2NoYXJfdCl3cGFyYW07CisgICAgICAgICAgICBxdWVyeVtxdWVyeUxlbl0gPSAwOworICAgICAgICB9CisgICAgICAgIGlmICh3cGFyYW0gPT0gTCcuJykgY3VzdG9tRG90ID0gdHJ1ZTsKKyAgICAgICAgaWYgKGN1c3RvbURvdCkgeworICAgICAgICAgICAgZm9yIChIVFJFRUlURU0gaXRlbSA9IFRyZWVWaWV3X0dldFJvb3QoaHduZCk7IGl0ZW07IGl0ZW0gPSBUcmVlVmlld19HZXROZXh0VmlzaWJsZShod25kLCBpdGVtKSkgeworICAgICAgICAgICAgICAgIHdjaGFyX3QgbGFiZWxbMTAyNF0gPSB7fTsKKyAgICAgICAgICAgICAgICBUVklURU1XIHRpe307CisgICAgICAgICAgICAgICAgdGkubWFzayA9IFRWSUZfVEVYVDsKKyAgICAgICAgICAgICAgICB0aS5oSXRlbSA9IGl0ZW07CisgICAgICAgICAgICAgICAgdGkucHN6VGV4dCA9IGxhYmVsOworICAgICAgICAgICAgICAgIHRpLmNjaFRleHRNYXggPSAoaW50KShzaXplb2YobGFiZWwpIC8gc2l6ZW9mKGxhYmVsWzBdKSk7CisgICAgICAgICAgICAgICAgaWYgKCFUcmVlVmlld19HZXRJdGVtKGh3bmQsICZ0aSkgfHwgKGludCl3Y3NsZW4obGFiZWwpIDwgcXVlcnlMZW4pIGNvbnRpbnVlOworICAgICAgICAgICAgICAgIGlmIChDb21wYXJlU3RyaW5nT3JkaW5hbChsYWJlbCwgcXVlcnlMZW4sIHF1ZXJ5LCBxdWVyeUxlbiwgVFJVRSkgPT0gQ1NUUl9FUVVBTCkgeworICAgICAgICAgICAgICAgICAgICBUcmVlVmlld19TZWxlY3RJdGVtKGh3bmQsIGl0ZW0pOworICAgICAgICAgICAgICAgICAgICBUcmVlVmlld19FbnN1cmVWaXNpYmxlKGh3bmQsIGl0ZW0pOworICAgICAgICAgICAgICAgICAgICBicmVhazsKKyAgICAgICAgICAgICAgICB9CisgICAgICAgICAgICB9CisgICAgICAgICAgICBldi0+cmVzdWx0ID0gMDsKKyAgICAgICAgICAgIGV2LT5kaWRIYW5kbGUgPSB0cnVlOworICAgICAgICAgICAgcmV0dXJuOworICAgICAgICB9CisgICAgfQorCiAgICAgLy8gU3dhbGxvdyBXTV9DSEFSIGZvciBFbnRlciBhZnRlciB3ZSBoYW5kbGVkIFdNX0tFWURPV04gc28gV2luZG93cyBkb2VzIG5vdAogICAgIC8vIHBsYXkgdGhlIGRlZmF1bHQgImludmFsaWQga2V5IiBiZWVwIChlLmcuIG9wZW5pbmcgYSBmYXZvcml0ZSB3aXRoIEVudGVyKS4KICAgICBpZiAoV01fQ0hBUiA9PSBtc2cgJiYgKHdwYXJhbSA9PSBWS19SRVRVUk4gfHwgd3BhcmFtID09ICdccicgfHwgd3BhcmFtID09ICdcbicpKSB7CkBAIC02OTksNiArNzQwLDI3IEBACiAgICAgICAgICAgICByZXR1cm47CiAgICAgICAgIH0KICAgICAgICAgb25DdXN0b21EcmF3LkNhbGwoJmV2KTsKKyAgICAgICAgaWYgKGRyYXdTdGFnZSA9PSBDRERTX0lURU1QT1NUUEFJTlQgJiYgaEl0ZW0pIHsKKyAgICAgICAgICAgIGludCBvcmRpbmFsID0gMTsKKyAgICAgICAgICAgIEhUUkVFSVRFTSBpdCA9IFRyZWVWaWV3X0dldEZpcnN0VmlzaWJsZSh3LT5od25kKTsKKyAgICAgICAgICAgIHdoaWxlIChpdCAmJiBpdCAhPSBoSXRlbSAmJiBvcmRpbmFsIDw9IDk5KSB7CisgICAgICAgICAgICAgICAgaXQgPSBUcmVlVmlld19HZXROZXh0VmlzaWJsZSh3LT5od25kLCBpdCk7CisgICAgICAgICAgICAgICAgb3JkaW5hbCsrOworICAgICAgICAgICAgfQorICAgICAgICAgICAgaWYgKGl0ID09IGhJdGVtICYmIG9yZGluYWwgPD0gOTkpIHsKKyAgICAgICAgICAgICAgICB3Y2hhcl90IG51bWJlcls4XSA9IHt9OworICAgICAgICAgICAgICAgIHN3cHJpbnRmKG51bWJlciwgOCwgTCIlMDJkIiwgb3JkaW5hbCk7CisgICAgICAgICAgICAgICAgUkVDVCByb3d7fTsKKyAgICAgICAgICAgICAgICBSRUNUIGNsaWVudHt9OworICAgICAgICAgICAgICAgIGlmIChUcmVlVmlld19HZXRJdGVtUmVjdCh3LT5od25kLCBoSXRlbSwgJnJvdywgRkFMU0UpICYmCisgICAgICAgICAgICAgICAgICAgIEdldENsaWVudFJlY3Qody0+aHduZCwgJmNsaWVudCkpIHsKKyAgICAgICAgICAgICAgICAgICAgUkVDVCBucntjbGllbnQucmlnaHQgLSA2OCwgcm93LnRvcCwgY2xpZW50LnJpZ2h0IC0gNDIsIHJvdy5ib3R0b219OworICAgICAgICAgICAgICAgICAgICBTZXRCa01vZGUoZXYubm0tPm5tY2QuaGRjLCBUUkFOU1BBUkVOVCk7CisgICAgICAgICAgICAgICAgICAgIFNldFRleHRDb2xvcihldi5ubS0+bm1jZC5oZGMsIFJHQig3NSwgNzUsIDc1KSk7CisgICAgICAgICAgICAgICAgICAgIERyYXdUZXh0Vyhldi5ubS0+bm1jZC5oZGMsIG51bWJlciwgLTEsICZuciwgRFRfUklHSFQgfCBEVF9WQ0VOVEVSIHwgRFRfU0lOR0xFTElORSk7CisgICAgICAgICAgICAgICAgfQorICAgICAgICAgICAgfQorICAgICAgICB9CiAgICAgICAgIExSRVNVTFQgcmVzID0gZXYucmVzdWx0OwogICAgICAgICBpZiAocmVzIDwgMCkgewogICAgICAgICAgICAgcmV2LT5yZXN1bHQgPSBDRFJGX0RPREVGQVVMVDsK
+
+        ''@
+
+        [IO.File]::WriteAllBytes(''treeview-v27.patch'', [Convert]::FromBase64String(($encoded
+        -replace ''\s'','''')))
+
+        git apply --check treeview-v27.patch
+
+        if ($LASTEXITCODE -ne 0) { throw ''TreeView v27 patch does not apply'' }
+
+        git apply treeview-v27.patch
+
+        if ($LASTEXITCODE -ne 0) { throw ''TreeView v27 patch failed'' }
+
+        '
+    - name: Apply verified sidebar Tab focus order
+      shell: pwsh
+      run: '$bytes = [Convert]::FromBase64String(''LS0tIGEvc3JjL1N1bWF0cmFQREYuY3BwCisrKyBiL3NyYy9TdW1hdHJhUERGLmNwcApAQCAtODk4MSw5ICs4OTgxLDYgQEAKICAgICBpZiAoaGFzVG9vbGJhciAmJiBTaG93Q2hhcHRlclVpKHdpbi0+Y3RybCkgJiYgd2luLT5jaGFwdGVyRWRpdCkgewogICAgICAgICB0YWJPcmRlcltuV2luZG93cysrXSA9IHdpbi0+Y2hhcHRlckVkaXQtPmh3bmQ7CiAgICAgfQotICAgIGlmIChoYXNUb29sYmFyICYmIHdpbi0+cGFnZUVkaXQpIHsKLSAgICAgICAgdGFiT3JkZXJbbldpbmRvd3MrK10gPSB3aW4tPnBhZ2VFZGl0LT5od25kOwotICAgIH0KICAgICAvLyBub3RlOiB0aGUgZmluZCBlZGl0IGlzIG5vIGxvbmdlciBpbiB0aGUgdG9vbGJhciB0YWIgb3JkZXI7IGl0IGxpdmVzIGluIHRoZQogICAgIC8vIGZsb2F0aW5nIGZpbmRCYXIgYW5kIGlzIHJlYWNoZWQgdmlhIEN0cmwrRiAvIHRoZSBzZWFyY2ggdG9vbGJhciBpY29uCiAgICAgLy8gdGhlIHNpZGViYXIgcGFuZWxzLCB0b3AgdG8gYm90dG9tCkBAIC04OTk1LDYgKzg5OTIsOSBAQAogICAgIH0KICAgICBpZiAod2luLT51aVN0YXRlLnNpZGViYXJCb3R0b21WaXNpYmxlKSB7CiAgICAgICAgIHRhYk9yZGVyW25XaW5kb3dzKytdID0gU2lkZWJhclBhbmVsRm9jdXNId25kKHdpbi0+c2lkZWJhckJvdHRvbSk7CisgICAgfQorICAgIGlmIChoYXNUb29sYmFyICYmIHdpbi0+cGFnZUVkaXQpIHsKKyAgICAgICAgdGFiT3JkZXJbbldpbmRvd3MrK10gPSB3aW4tPnBhZ2VFZGl0LT5od25kOwogICAgIH0KICAgICBSZXBvcnRJZihuV2luZG93cyA+IGtNYXhXaW5kb3dzKTsKIAo='')
+
+        [IO.File]::WriteAllBytes(''tab-focus-order.patch'', $bytes)
+
+        git apply --check tab-focus-order.patch
+
+        if ($LASTEXITCODE -ne 0) { throw ''Tab focus patch does not apply'' }
+
+        git apply tab-focus-order.patch
+
+        if ($LASTEXITCODE -ne 0) { throw ''Tab focus patch failed'' }
+
+        '
+    - name: Draw subtle separators in TOC and Favorites
+      shell: pwsh
+      run: "foreach ($f in @('src/Favorites.cpp', 'src/TableOfContents.cpp')) {\n\
+        \  $c = Get-Content $f -Raw\n  $marker = '    if (cd->dwDrawStage == CDDS_ITEMPOSTPAINT)\
+        \ {'\n  if ($c.Split(@($marker), [StringSplitOptions]::None).Count -ne 2)\
+        \ { throw \"Unexpected custom-draw anchor: $f\" }\n  $draw = @'\n      //\
+        \ Subtle divider, drawn after the row content.\n      RECT dividerRect = cd->rc;\n\
+        \      if (dividerRect.bottom > dividerRect.top) {\n          COLORREF dividerColor\
+        \ = RGB(215, 215, 215);\n          HBRUSH dividerBrush = CreateSolidBrush(dividerColor);\n\
+        \          RECT clientRect{};\n          GetClientRect(cd->hdr.hwndFrom, &clientRect);\n\
+        \          RECT dividerLine = {clientRect.left, dividerRect.bottom - 1,\n\
+        \                              clientRect.right, dividerRect.bottom};\n  \
+        \        // Preserve the complete horizontal rule even if item painting clips\n\
+        \          // the left indentation/expansion-glyph area.\n          int savedDc\
+        \ = SaveDC(cd->hdc);\n          SelectClipRgn(cd->hdc, nullptr);\n       \
+        \   FillRect(cd->hdc, &dividerLine, dividerBrush);\n          RestoreDC(cd->hdc,\
+        \ savedDc);\n          DeleteObject(dividerBrush);\n      }\n'@\n  # Force\
+        \ the native TreeView to issue post-paint for every row.\n  # Limit the replacement\
+        \ to the custom draw item-prepaint branch.\n  $pre = '    if (cd->dwDrawStage\
+        \ == CDDS_ITEMPREPAINT) {'\n  $post = '    if (cd->dwDrawStage == CDDS_ITEMPOSTPAINT)\
+        \ {'\n  $start = $c.IndexOf($pre)\n  $end = $c.IndexOf($post, $start)\n  if\
+        \ ($start -lt 0 -or $end -le $start) { throw \"Missing prepaint region: $f\"\
+        \ }\n  $region = $c.Substring($start, $end - $start)\n  $target = '      \
+        \  ev->result = res;'\n  if (!$region.Contains($target)) { throw \"Missing\
+        \ prepaint result: $f\" }\n  $region = $region.Replace($target, '        ev->result\
+        \ = res | CDRF_NOTIFYPOSTPAINT;')\n  $c = $c.Substring(0, $start) + $region\
+        \ + $c.Substring($end)\n  $c = $c.Replace($marker, $marker + \"`n\" + $draw)\n\
+        \  Set-Content -Path $f -Value $c -NoNewline\n}\n"
+    - name: Enable Favorites keyboard selection navigation with selection-only guard
+      shell: pwsh
+      run: '$f = ''src/Favorites.cpp''
+
+        $c = Get-Content $f -Raw
+
+        $startMarker = ''static void FavTreeSelectionChanged(TreeView::SelectionChangedEvent*
+        ev) {''
+
+        $endMarker = ''// in TableOfContents.cpp''
+
+        $start = $c.IndexOf($startMarker)
+
+        $end = $c.IndexOf($endMarker, $start)
+
+        if ($start -lt 0 -or $end -le $start) { throw ''Favorites callback boundaries
+        not found'' }
+
+        $part = $c.Substring($start, $end - $start)
+
+        $old = ''    if (!ev->byMouse) {''
+
+        $new = ''    if (!ev->byMouse && (gCustomTreeSelectionOnly || (!ev->byKeyboard
+        && !gCustomNumericSelecting))) {''
+
+        if (!$part.Contains($old)) { throw ''Favorites selection guard not found''
+        }
+
+        $part = $part.Replace($old, $new)
+
+        $c = $c.Substring(0, $start) + $part + $c.Substring($end)
+
+        Set-Content -Path $f -Value $c -NoNewline
+
+        '
+    - name: Replace competing type-ahead with unified TreeView character handler
+      shell: pwsh
+      run: '$encoded = @''
+
+        LS0tIGEvc3JjL2d1aS93aW4vVHJlZVZpZXcuY3BwCisrKyBiL3NyYy9ndWkvd2luL1RyZWVWaWV3
+
+        LmNwcApAQCAtMjczLDQ1ICsyNzMsNjQgQEAKICAgICAgICAgfQogICAgIH0KIAotICAgIC8vIEtl
+
+        ZXAgYSBjaGFyYWN0ZXItYmFzZWQgcHJlZml4OyBuYXRpdmUgVHJlZVZpZXcgdHlwZS1haGVhZCBk
+
+        b2VzIG5vdAotICAgIC8vIHJlbGlhYmx5IHJldGFpbiB0aGUgcGVyaW9kIGluIGZpbGVuYW1lcy4g
+
+        T25seSB0YWtlIG92ZXIgYWZ0ZXIgYSBkb3QuCi0gICAgaWYgKG1zZyA9PSBXTV9DSEFSICYmIHdw
+
+        YXJhbSA+PSAzMiAmJiB3cGFyYW0gIT0gMTI3KSB7Ci0gICAgICAgIHN0YXRpYyBIV05EIHNlYXJj
+
+        aFRyZWUgPSBudWxscHRyOwotICAgICAgICBzdGF0aWMgVUxPTkdMT05HIHNlYXJjaFRpbWUgPSAw
+
+        OworICAgIC8vIE9uZSBvd25lciBmb3IgYm90aCBudW1lcmljIG5hdmlnYXRpb24gYW5kIHRleHQg
+
+        dHlwZS1haGVhZCBpbiB0YXJnZXQgdHJlZXMuCisgICAgaWYgKG1zZyA9PSBXTV9DSEFSICYmIEdl
+
+        dFByb3BXKGh3bmQsIEwiU3VtYXRyYU51bWVyaWNUcmVlIikgJiYKKyAgICAgICAgd3BhcmFtID49
+
+        IDMyICYmIHdwYXJhbSAhPSAxMjcpIHsKKyAgICAgICAgc3RhdGljIEhXTkQgcXVlcnlUcmVlID0g
+
+        bnVsbHB0cjsKKyAgICAgICAgc3RhdGljIFVMT05HTE9ORyBxdWVyeVRpbWUgPSAwOwogICAgICAg
+
+        ICBzdGF0aWMgd2NoYXJfdCBxdWVyeVsyNTZdID0ge307CiAgICAgICAgIHN0YXRpYyBpbnQgcXVl
+
+        cnlMZW4gPSAwOwotICAgICAgICBzdGF0aWMgYm9vbCBjdXN0b21Eb3QgPSBmYWxzZTsKICAgICAg
+
+        ICAgVUxPTkdMT05HIG5vdyA9IEdldFRpY2tDb3VudDY0KCk7Ci0gICAgICAgIGlmIChzZWFyY2hU
+
+        cmVlICE9IGh3bmQgfHwgbm93IC0gc2VhcmNoVGltZSA+IDExMDApIHsKLSAgICAgICAgICAgIHF1
+
+        ZXJ5TGVuID0gMDsKLSAgICAgICAgICAgIGN1c3RvbURvdCA9IGZhbHNlOwotICAgICAgICB9Ci0g
+
+        ICAgICAgIHNlYXJjaFRyZWUgPSBod25kOwotICAgICAgICBzZWFyY2hUaW1lID0gbm93OwotICAg
+
+        ICAgICBpZiAocXVlcnlMZW4gPCAyNTQpIHsKLSAgICAgICAgICAgIHF1ZXJ5W3F1ZXJ5TGVuKytd
+
+        ID0gKHdjaGFyX3Qpd3BhcmFtOwotICAgICAgICAgICAgcXVlcnlbcXVlcnlMZW5dID0gMDsKLSAg
+
+        ICAgICAgfQotICAgICAgICBpZiAod3BhcmFtID09IEwnLicpIGN1c3RvbURvdCA9IHRydWU7Ci0g
+
+        ICAgICAgIGlmIChjdXN0b21Eb3QpIHsKKyAgICAgICAgYm9vbCB3YXNOdW1lcmljID0gcXVlcnlM
+
+        ZW4gPiAwOworICAgICAgICBmb3IgKGludCBqID0gMDsgaiA8IHF1ZXJ5TGVuOyArK2opIHsKKyAg
+
+        ICAgICAgICAgIGlmIChxdWVyeVtqXSA8IEwnMCcgfHwgcXVlcnlbal0gPiBMJzknKSB3YXNOdW1l
+
+        cmljID0gZmFsc2U7CisgICAgICAgIH0KKyAgICAgICAgVUxPTkdMT05HIHRpbWVvdXQgPSAxMTAw
+
+        OworICAgICAgICBpZiAocXVlcnlUcmVlICE9IGh3bmQgfHwgbm93IDwgcXVlcnlUaW1lIHx8IG5v
+
+        dyAtIHF1ZXJ5VGltZSA+IHRpbWVvdXQpIHF1ZXJ5TGVuID0gMDsKKyAgICAgICAgcXVlcnlUcmVl
+
+        ID0gaHduZDsKKyAgICAgICAgcXVlcnlUaW1lID0gbm93OworICAgICAgICBpZiAocXVlcnlMZW4g
+
+        Pj0gMjU0KSBxdWVyeUxlbiA9IDA7CisgICAgICAgIHF1ZXJ5W3F1ZXJ5TGVuKytdID0gKHdjaGFy
+
+        X3Qpd3BhcmFtOworICAgICAgICBxdWVyeVtxdWVyeUxlbl0gPSAwOworICAgICAgICBib29sIG51
+
+        bWVyaWMgPSBxdWVyeUxlbiA8PSAyICYmIHdjc2NocihxdWVyeSwgTCcuJykgPT0gbnVsbHB0cjsK
+
+        KyAgICAgICAgaW50IG9yZGluYWwgPSAwOworICAgICAgICBmb3IgKGludCBqID0gMDsgaiA8IHF1
+
+        ZXJ5TGVuOyArK2opIHsKKyAgICAgICAgICAgIGlmIChxdWVyeVtqXSA8IEwnMCcgfHwgcXVlcnlb
+
+        al0gPiBMJzknKSBudW1lcmljID0gZmFsc2U7CisgICAgICAgICAgICBlbHNlIG9yZGluYWwgPSBv
+
+        cmRpbmFsICogMTAgKyBxdWVyeVtqXSAtIEwnMCc7CisgICAgICAgIH0KKyAgICAgICAgSFRSRUVJ
+
+        VEVNIGZvdW5kID0gbnVsbHB0cjsKKyAgICAgICAgaWYgKG51bWVyaWMgJiYgb3JkaW5hbCA+IDAp
+
+        IHsKKyAgICAgICAgICAgIEhUUkVFSVRFTSBpdGVtID0gVHJlZVZpZXdfR2V0Rmlyc3RWaXNpYmxl
+
+        KGh3bmQpOworICAgICAgICAgICAgZm9yIChpbnQgbiA9IDE7IGl0ZW0gJiYgbiA8IG9yZGluYWw7
+
+        ICsrbikgaXRlbSA9IFRyZWVWaWV3X0dldE5leHRWaXNpYmxlKGh3bmQsIGl0ZW0pOworICAgICAg
+
+        ICAgICAgZm91bmQgPSBpdGVtOworICAgICAgICB9IGVsc2UgaWYgKCFudW1lcmljKSB7CiAgICAg
+
+        ICAgICAgICBmb3IgKEhUUkVFSVRFTSBpdGVtID0gVHJlZVZpZXdfR2V0Um9vdChod25kKTsgaXRl
+
+        bTsgaXRlbSA9IFRyZWVWaWV3X0dldE5leHRWaXNpYmxlKGh3bmQsIGl0ZW0pKSB7CiAgICAgICAg
+
+        ICAgICAgICAgd2NoYXJfdCBsYWJlbFsxMDI0XSA9IHt9OwogICAgICAgICAgICAgICAgIFRWSVRF
+
+        TVcgdGl7fTsKICAgICAgICAgICAgICAgICB0aS5tYXNrID0gVFZJRl9URVhUOwogICAgICAgICAg
+
+        ICAgICAgIHRpLmhJdGVtID0gaXRlbTsKICAgICAgICAgICAgICAgICB0aS5wc3pUZXh0ID0gbGFi
+
+        ZWw7Ci0gICAgICAgICAgICAgICAgdGkuY2NoVGV4dE1heCA9IChpbnQpKHNpemVvZihsYWJlbCkg
+
+        LyBzaXplb2YobGFiZWxbMF0pKTsKLSAgICAgICAgICAgICAgICBpZiAoIVRyZWVWaWV3X0dldEl0
+
+        ZW0oaHduZCwgJnRpKSB8fCAoaW50KXdjc2xlbihsYWJlbCkgPCBxdWVyeUxlbikgY29udGludWU7
+
+        Ci0gICAgICAgICAgICAgICAgaWYgKENvbXBhcmVTdHJpbmdPcmRpbmFsKGxhYmVsLCBxdWVyeUxl
+
+        biwgcXVlcnksIHF1ZXJ5TGVuLCBUUlVFKSA9PSBDU1RSX0VRVUFMKSB7Ci0gICAgICAgICAgICAg
+
+        ICAgICAgIFRyZWVWaWV3X1NlbGVjdEl0ZW0oaHduZCwgaXRlbSk7Ci0gICAgICAgICAgICAgICAg
+
+        ICAgIFRyZWVWaWV3X0Vuc3VyZVZpc2libGUoaHduZCwgaXRlbSk7CisgICAgICAgICAgICAgICAg
+
+        dGkuY2NoVGV4dE1heCA9IDEwMjQ7CisgICAgICAgICAgICAgICAgaWYgKFRyZWVWaWV3X0dldEl0
+
+        ZW0oaHduZCwgJnRpKSAmJiAoaW50KXdjc2xlbihsYWJlbCkgPj0gcXVlcnlMZW4gJiYKKyAgICAg
+
+        ICAgICAgICAgICAgICAgWyZdKCkgeyBmb3IgKGludCBrID0gMDsgbGFiZWxba107ICsraykgewor
+
+        ICAgICAgICAgICAgICAgICAgICAgICAgaWYgKChpbnQpd2NzbGVuKGxhYmVsICsgaykgPj0gcXVl
+
+        cnlMZW4gJiYKKyAgICAgICAgICAgICAgICAgICAgICAgICAgICBDb21wYXJlU3RyaW5nT3JkaW5h
+
+        bChsYWJlbCArIGssIHF1ZXJ5TGVuLCBxdWVyeSwgcXVlcnlMZW4sIFRSVUUpID09IENTVFJfRVFV
+
+        QUwpIHJldHVybiB0cnVlOworICAgICAgICAgICAgICAgICAgICB9IHJldHVybiBmYWxzZTsgfSgp
+
+        KSB7CisgICAgICAgICAgICAgICAgICAgIGZvdW5kID0gaXRlbTsKICAgICAgICAgICAgICAgICAg
+
+        ICAgYnJlYWs7CiAgICAgICAgICAgICAgICAgfQogICAgICAgICAgICAgfQotICAgICAgICAgICAg
+
+        ZXYtPnJlc3VsdCA9IDA7Ci0gICAgICAgICAgICBldi0+ZGlkSGFuZGxlID0gdHJ1ZTsKLSAgICAg
+
+        ICAgICAgIHJldHVybjsKLSAgICAgICAgfQorICAgICAgICB9CisgICAgICAgIGlmIChmb3VuZCkg
+
+        eworICAgICAgICAgICAgZXh0ZXJuIGJvb2wgZ0N1c3RvbU51bWVyaWNTZWxlY3Rpbmc7CisgICAg
+
+        ICAgICAgICBnQ3VzdG9tTnVtZXJpY1NlbGVjdGluZyA9IG51bWVyaWM7CisgICAgICAgICAgICBU
+
+        cmVlVmlld19TZWxlY3RJdGVtKGh3bmQsIGZvdW5kKTsKKyAgICAgICAgICAgIGdDdXN0b21OdW1l
+
+        cmljU2VsZWN0aW5nID0gZmFsc2U7CisgICAgICAgICAgICBUcmVlVmlld19FbnN1cmVWaXNpYmxl
+
+        KGh3bmQsIGZvdW5kKTsKKyAgICAgICAgfQorICAgICAgICBldi0+cmVzdWx0ID0gMDsKKyAgICAg
+
+        ICAgZXYtPmRpZEhhbmRsZSA9IHRydWU7CisgICAgICAgIHJldHVybjsKICAgICB9CiAKICAgICAv
+
+        LyBTd2FsbG93IFdNX0NIQVIgZm9yIEVudGVyIGFmdGVyIHdlIGhhbmRsZWQgV01fS0VZRE9XTiBz
+
+        byBXaW5kb3dzIGRvZXMgbm90Cg==
+
+        ''@
+
+        [IO.File]::WriteAllBytes(''treeview-unified-input.patch'', [Convert]::FromBase64String(($encoded
+        -replace ''\s'','''')))
+
+        git apply --check treeview-unified-input.patch
+
+        if ($LASTEXITCODE -ne 0) { throw ''Unified input patch does not apply'' }
+
+        git apply treeview-unified-input.patch
+
+        if ($LASTEXITCODE -ne 0) { throw ''Unified input patch failed'' }
+
+        '
+    - name: Refresh viewport numbering after tree expansion
+      shell: pwsh
+      run: "$f = 'src/gui/win/TreeView.cpp'\n$c = Get-Content $f -Raw\n$anchor = '\
+        \    // https://docs.microsoft.com/en-us/windows/win32/controls/tvn-selchanged'\n\
+        if ($c.Split(@($anchor), [StringSplitOptions]::None).Count -ne 2) { throw\
+        \ 'TreeView notification anchor mismatch' }\n$insert = @'\n    // Visible\
+        \ ordinals change as soon as a branch expands or collapses.\n    if (code\
+        \ == TVN_ITEMEXPANDED && GetPropW(hwnd, L\"SumatraNumericTree\")) {\n    \
+        \    InvalidateRect(hwnd, nullptr, TRUE);\n    }\n\n'@\n$c = $c.Replace($anchor,\
+        \ $insert + $anchor)\nSet-Content -Path $f -Value $c -NoNewline\n"
+    - name: Add native numeric mnemonics to tree context menus
+      shell: pwsh
+      run: "$files = @('src/Favorites.cpp', 'src/TableOfContents.cpp')\nforeach ($f\
+        \ in $files) {\n  $c = Get-Content $f -Raw\n  $needle = '    uint flags =\
+        \ TPM_RETURNCMD | TPM_RIGHTBUTTON;'\n  if ($c.Split(@($needle), [StringSplitOptions]::None).Count\
+        \ -ne 2) { throw \"Popup anchor mismatch in $f\" }\n  $code = @'\n    // Number\
+        \ commands without mnemonic auto-execution. WM_MENUCHAR selects;\n    // Enter\
+        \ activates the highlighted command through native TrackPopupMenu.\n    int\
+        \ numbered = 0;\n    int count = GetMenuItemCount(popup);\n    int numericPositions[100]{};\n\
+        \    for (int pos = 0; pos < count; ++pos) {\n        MENUITEMINFOW mi{};\n\
+        \        mi.cbSize = sizeof(mi);\n        mi.fMask = MIIM_FTYPE | MIIM_STATE;\n\
+        \        if (!GetMenuItemInfoW(popup, pos, TRUE, &mi) ||\n            (mi.fType\
+        \ & MFT_SEPARATOR) || (mi.fState & (MFS_DISABLED | MFS_GRAYED))) continue;\n\
+        \        wchar_t title[256]{};\n        MENUITEMINFOW numericTextInfo{};\n\
+        \        numericTextInfo.cbSize = sizeof(numericTextInfo);\n        numericTextInfo.fMask\
+        \ = MIIM_STRING;\n        numericTextInfo.dwTypeData = title;\n        numericTextInfo.cch\
+        \ = 255;\n        if (!GetMenuItemInfoW(popup, pos, TRUE, &numericTextInfo))\
+        \ continue;\n        ++numbered;\n        if (numbered >= 100) break;\n  \
+        \      numericPositions[numbered] = pos;\n        wchar_t label[280]{};\n\
+        \        wsprintfW(label, L\"%d  %s\", numbered, title);\n        numericTextInfo.dwTypeData\
+        \ = label;\n        numericTextInfo.cch = (UINT)lstrlenW(label);\n       \
+        \ SetMenuItemInfoW(popup, pos, TRUE, &numericTextInfo);\n    }\n    // A frame\
+        \ subclass handles WM_MENUCHAR while TrackPopupMenu owns input.\n    // The\
+        \ first digit highlights; subsequent digits refine the selection.\n    struct\
+        \ NumericMenuState { HMENU menu; int count; int positions[100]; int typed;\
+        \ DWORD last; };\n    NumericMenuState state{popup, numbered, {}, 0, 0};\n\
+        \    for (int n = 1; n <= numbered && n < 100; ++n) state.positions[n] = numericPositions[n];\n\
+        \    auto numericMenuProc = [](HWND hwnd, UINT msg, WPARAM wp, LPARAM lp,\n\
+        \                              UINT_PTR id, DWORD_PTR ref) -> LRESULT {\n\
+        \        auto* st = reinterpret_cast<NumericMenuState*>(ref);\n        if\
+        \ (msg == WM_MENUCHAR && reinterpret_cast<HMENU>(lp) == st->menu) {\n    \
+        \        wchar_t ch = LOWORD(wp);\n            if (ch >= L'0' && ch <= L'9')\
+        \ {\n                DWORD now = GetTickCount();\n                if (now\
+        \ - st->last > 1200) st->typed = 0;\n                st->last = now;\n   \
+        \             int candidate = st->typed * 10 + (ch - L'0');\n            \
+        \    if (candidate < 1 || candidate > st->count || candidate >= 100)\n   \
+        \                 candidate = ch - L'0';\n                if (candidate >=\
+        \ 1 && candidate <= st->count) {\n                    st->typed = candidate;\n\
+        \                    return MAKELRESULT(st->positions[candidate], MNC_SELECT);\n\
+        \                }\n                return MAKELRESULT(0, MNC_IGNORE);\n \
+        \           }\n        }\n        return DefSubclassProc(hwnd, msg, wp, lp);\n\
+        \    };\n    SetWindowSubclass(win->hwndFrame, numericMenuProc, 0x341, reinterpret_cast<DWORD_PTR>(&state));\n\
+        '@\n  $c = $c.Replace($needle, $code + $needle)\n  $old = '    int cmd = TrackPopupMenu(popup,\
+        \ flags, pt.x, pt.y, 0, win->hwndFrame, nullptr);'\n  $new = $old + \"`n \
+        \   RemoveWindowSubclass(win->hwndFrame, numericMenuProc, 0x341);\"\n  if\
+        \ (-not $c.Contains($old)) { throw \"TrackPopupMenu anchor mismatch in $f\"\
+        \ }\n  $c = $c.Replace($old, $new)\n  Set-Content -Path $f -Value $c -NoNewline\n\
+        }\n"
+    - name: Refresh Favorites rendering on document page changes
+      shell: pwsh
+      run: '$f = ''src/SumatraPDF.cpp''
+
+        $c = Get-Content $f -Raw
+
+        $needle = ''    UpdateTocSelection(win, pageNo);'' + "`n" + ''    win->currPageNo
+        = pageNo;''
+
+        if ($c.Split(@($needle), [StringSplitOptions]::None).Count -ne 2) { throw
+        ''Page-change anchor mismatch'' }
+
+        $replacement = ''    UpdateTocSelection(win, pageNo);'' + "`n" + ''    if
+        (win->favTreeView && IsWindow(win->favTreeView->hwnd)) {'' + "`n" + ''        InvalidateRect(win->favTreeView->hwnd,
+        nullptr, FALSE);'' + "`n" + ''    }'' + "`n" + ''    win->currPageNo = pageNo;''
+
+        $c = $c.Replace($needle, $replacement)
+
+        Set-Content -Path $f -Value $c -NoNewline
+
+        '
+    - name: Highlight Favorites matching current document page
+      shell: pwsh
+      run: "$f = 'src/Favorites.cpp'\n$c = Get-Content $f -Raw\n$needle = '      \
+        \  FavTreeItem* fti = (FavTreeItem*)ev->treeItem;' + \"`n\" + '        bool\
+        \ hasFileName = fti->fileNameOffset >= 0 && fti->fileNameLen > 0;'\nif ($c.Split(@($needle),\
+        \ [StringSplitOptions]::None).Count -ne 3) { throw 'Favorites draw anchor\
+        \ mismatch' }\n$insert = @'\n        // Match both document and page; do not\
+        \ alter keyboard selection.\n        if (win && win->ctrl && fti->favorite)\
+        \ {\n            FileState* owner = GetByFavorite(fti->favorite);\n      \
+        \      if (owner && path::IsSame(owner->filePath, win->ctrl->GetFilePath()))\
+        \ {\n                StoredPagePos pos = ParseStoredPagePos(fti->favorite->pageNo);\n\
+        \                if (pos.pageNo == win->ctrl->CurrentPageNo()) {\n       \
+        \             tvcd->clrTextBk = RGB(220, 220, 220);\n                }\n \
+        \           }\n        }\n'@\n$first = $c.IndexOf($needle)\nif ($first -lt\
+        \ 0) { throw 'Missing first draw anchor' }\n$c = $c.Insert($first + $needle.Length,\
+        \ \"`n\" + $insert)\nSet-Content -Path $f -Value $c -NoNewline\n"
+    - name: Preserve originating Favorites keyboard focus after queued navigation
+      shell: pwsh
+      run: "$f = 'src/Favorites.cpp'\n$c = Get-Content $f -Raw\n$marker = 'void GoToFavoritePage(MainWindow*\
+        \ win, Str pageNo, PointF scrollPos) {'\nif ($c.Split(@($marker), [StringSplitOptions]::None).Count\
+        \ -ne 2) { throw 'Favorites navigation anchor mismatch' }\n$c = $c.Replace($marker,\
+        \ 'static HWND gPendingFavoriteKeyboardTree = nullptr;' + \"`n\" + $marker)\n\
+        $call = '    GoToFavorite(win, f, fn);'\nif ($c.Split(@($call), [StringSplitOptions]::None).Count\
+        \ -ne 2) { throw 'Favorite request anchor mismatch' }\n$c = $c.Replace($call,\
+        \ @'\n    HWND sourceTree = win && win->favTreeView ? win->favTreeView->hwnd\
+        \ : nullptr;\n    gPendingFavoriteKeyboardTree = sourceTree && GetFocus()\
+        \ == sourceTree ? sourceTree : nullptr;\n    GoToFavorite(win, f, fn);\n'@)\n\
+        $focus = '    win->Focus();'\n$start = $c.IndexOf($marker)\n$end = $c.IndexOf('void\
+        \ GoToFavForTreeItem(', $start)\n$chunk = $c.Substring($start, $end - $start)\n\
+        if ($chunk.Split(@($focus), [StringSplitOptions]::None).Count -ne 2) { throw\
+        \ 'Focus completion anchor mismatch' }\n$replacement = @'\n    HWND origin\
+        \ = gPendingFavoriteKeyboardTree;\n    gPendingFavoriteKeyboardTree = nullptr;\n\
+        \    if (origin && IsWindow(origin) && TreeView_GetSelection(origin) && GetWindowThreadProcessId(origin,\
+        \ nullptr) == GetCurrentThreadId()) {\n        // Only restore if no unrelated\
+        \ window has become foreground.\n        HWND root = GetAncestor(origin, GA_ROOT);\n\
+        \        HWND foreground = GetForegroundWindow();\n        if (foreground\
+        \ == root || foreground == win->hwndFrame) {\n            SetForegroundWindow(root);\n\
+        \            SetFocus(origin);\n            return;\n        }\n    }\n  \
+        \  win->Focus();\n'@\n$chunk = $chunk.Replace($focus, $replacement)\n$c =\
+        \ $c.Substring(0, $start) + $chunk + $c.Substring($end)\nSet-Content -Path\
+        \ $f -Value $c -NoNewline\n"
+    - name: Build portable Windows x64
+      shell: pwsh
+      run: bun cmd/build.ts -all
+    - name: Upload portable executable
+      uses: actions/upload-artifact@v4
+      with:
+        name: SumatraPDF-v33-integration-candidate
+        path: out/rel64/SumatraPDF-static.exe
+        if-no-files-found: error
+        retention-days: 7
