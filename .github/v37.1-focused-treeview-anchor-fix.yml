@@ -1,0 +1,588 @@
+name: v37 focused TreeView search and numbered context menus
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025-vs2026
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - name: Apply only the two requested TreeView features
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          function Replace-Once {
+              param(
+                  [string]$Text,
+                  [string]$Old,
+                  [string]$New,
+                  [string]$Label
+              )
+              $count = [regex]::Matches($Text, [regex]::Escape($Old)).Count
+              if ($count -ne 1) {
+                  throw "${Label}: expected one anchor, found $count"
+              }
+              return $Text.Replace($Old, $New)
+          }
+
+          function Write-Utf8NoBom {
+              param([string]$Path, [string]$Text)
+              [System.IO.File]::WriteAllText($Path, $Text, [System.Text.UTF8Encoding]::new($false))
+          }
+
+          # 1. Native TreeView type-ahead plus delayed 01-99 visible-row selection.
+          $treePath = 'src/gui/win/TreeView.cpp'
+          $tree = [System.IO.File]::ReadAllText($treePath)
+          if ($tree.Contains('HandleBufferedTreeInput') -or $tree.Contains('customDot') -or $tree.Contains('queryTree') -or
+              $tree.Contains('gCustomNumericSelecting')) {
+              throw 'TreeView already contains a competing/custom type-ahead handler; refusing to layer another one.'
+          }
+          $treeHelper = @'
+          struct BufferedTreeInputState {
+              HWND pendingHwnd = nullptr;
+              wchar_t pending[256]{};
+              int pendingLen = 0;
+              HWND nativeSearchHwnd = nullptr;
+              ULONGLONG nativeSearchTime = 0;
+          };
+          static BufferedTreeInputState gBufferedTreeInput;
+          static bool gReplayingTreeInput = false;
+          bool gCustomNumericSelecting = false;
+          static constexpr UINT_PTR kBufferedTreeInputTimer = 0x534D4154;
+          static constexpr ULONGLONG kBufferedTreeInputTimeoutMs = 1100;
+
+          static void ReplayBufferedTreeChars(HWND hwnd, const wchar_t* chars, int count) {
+              if (!hwnd || !chars || count <= 0) {
+                  return;
+              }
+              gReplayingTreeInput = true;
+              for (int i = 0; i < count; ++i) {
+                  SendMessageW(hwnd, WM_CHAR, (WPARAM)chars[i], 1);
+              }
+              gReplayingTreeInput = false;
+          }
+
+          static void ClearBufferedTreeDigits() {
+              if (gBufferedTreeInput.pendingHwnd) {
+                  KillTimer(gBufferedTreeInput.pendingHwnd, kBufferedTreeInputTimer);
+              }
+              gBufferedTreeInput.pendingHwnd = nullptr;
+              gBufferedTreeInput.pendingLen = 0;
+          }
+
+          static void FinishBufferedTreeDigits(bool replayToNative) {
+              HWND target = gBufferedTreeInput.pendingHwnd;
+              int count = gBufferedTreeInput.pendingLen;
+              if (!target || count <= 0) {
+                  ClearBufferedTreeDigits();
+                  return;
+              }
+              wchar_t buffered[256]{};
+              for (int i = 0; i < count; ++i) {
+                  buffered[i] = gBufferedTreeInput.pending[i];
+              }
+              KillTimer(target, kBufferedTreeInputTimer);
+              gBufferedTreeInput.pendingHwnd = nullptr;
+              gBufferedTreeInput.pendingLen = 0;
+
+              int ordinal = 0;
+              bool isOrdinal = !replayToNative && count <= 2;
+              for (int i = 0; i < count; ++i) {
+                  ordinal = ordinal * 10 + (buffered[i] - L'0');
+              }
+              isOrdinal = isOrdinal && ordinal >= 1 && ordinal <= 99;
+              if (isOrdinal) {
+                  HTREEITEM numberedRow = TreeView_GetFirstVisible(target);
+                  for (int row = 1; numberedRow && row < ordinal; ++row) {
+                      numberedRow = TreeView_GetNextVisible(target, numberedRow);
+                  }
+                  if (numberedRow) {
+                      HWND previousFocus = GetFocus();
+                      gCustomNumericSelecting = true;
+                      TreeView_SelectItem(target, numberedRow);
+                      gCustomNumericSelecting = false;
+                      if (previousFocus && previousFocus != target && GetFocus() == target) {
+                          SetFocus(previousFocus);
+                      }
+                      TreeView_EnsureVisible(target, numberedRow);
+                  }
+                  gBufferedTreeInput.nativeSearchHwnd = nullptr;
+                  gBufferedTreeInput.nativeSearchTime = 0;
+                  return;
+              }
+
+              ReplayBufferedTreeChars(target, buffered, count);
+              gBufferedTreeInput.nativeSearchHwnd = target;
+              gBufferedTreeInput.nativeSearchTime = GetTickCount64();
+          }
+
+          static bool IsBufferedTreeNavigationKey(WPARAM key) {
+              return key == VK_RETURN || key == VK_SPACE || key == VK_UP || key == VK_DOWN || key == VK_LEFT ||
+                     key == VK_RIGHT || key == VK_PRIOR || key == VK_NEXT || key == VK_HOME || key == VK_END ||
+                     key == VK_ESCAPE || key == VK_TAB;
+          }
+
+          static bool HandleBufferedTreeInput(ControlBase::WndProcEvent* ev) {
+              if (gReplayingTreeInput) {
+                  return false;
+              }
+              HWND hwnd = ev->hwnd;
+              UINT msg = ev->msg;
+              WPARAM wp = ev->wparam;
+              if (!GetPropW(hwnd, L"SumatraNumericTree")) {
+                  return false;
+              }
+              if (msg == WM_TIMER && wp == kBufferedTreeInputTimer && gBufferedTreeInput.pendingHwnd == hwnd) {
+                  FinishBufferedTreeDigits(false);
+                  ev->result = 0;
+                  ev->didHandle = true;
+                  return true;
+              }
+              if (msg == WM_KEYDOWN && gBufferedTreeInput.pendingHwnd == hwnd &&
+                  gBufferedTreeInput.pendingLen > 0 && IsBufferedTreeNavigationKey(wp)) {
+                  FinishBufferedTreeDigits(false);
+                  return false;
+              }
+              if (msg == WM_KILLFOCUS && gBufferedTreeInput.pendingHwnd == hwnd) {
+                  FinishBufferedTreeDigits(false);
+                  return false;
+              }
+              if (msg == WM_NCDESTROY) {
+                  if (gBufferedTreeInput.pendingHwnd == hwnd) {
+                      ClearBufferedTreeDigits();
+                  }
+                  if (gBufferedTreeInput.nativeSearchHwnd == hwnd) {
+                      gBufferedTreeInput.nativeSearchHwnd = nullptr;
+                      gBufferedTreeInput.nativeSearchTime = 0;
+                  }
+                  return false;
+              }
+              if (msg != WM_CHAR || wp < 32 || wp == 127) {
+                  return false;
+              }
+
+              ULONGLONG now = GetTickCount64();
+              if (gBufferedTreeInput.nativeSearchHwnd == hwnd && now >= gBufferedTreeInput.nativeSearchTime &&
+                  now - gBufferedTreeInput.nativeSearchTime <= kBufferedTreeInputTimeoutMs) {
+                  gBufferedTreeInput.nativeSearchTime = now;
+                  return false;
+              }
+              if (gBufferedTreeInput.nativeSearchHwnd == hwnd) {
+                  gBufferedTreeInput.nativeSearchHwnd = nullptr;
+                  gBufferedTreeInput.nativeSearchTime = 0;
+              }
+              if (gBufferedTreeInput.pendingHwnd && gBufferedTreeInput.pendingHwnd != hwnd) {
+                  FinishBufferedTreeDigits(false);
+              }
+
+              bool isDigit = wp >= L'0' && wp <= L'9';
+              if (isDigit) {
+                  if (gBufferedTreeInput.pendingHwnd != hwnd) {
+                      gBufferedTreeInput.pendingHwnd = hwnd;
+                      gBufferedTreeInput.pendingLen = 0;
+                  }
+                  if (gBufferedTreeInput.pendingLen >= (int)dimof(gBufferedTreeInput.pending) - 1) {
+                      FinishBufferedTreeDigits(true);
+                      gBufferedTreeInput.pendingHwnd = hwnd;
+                      gBufferedTreeInput.pendingLen = 0;
+                  }
+                  gBufferedTreeInput.pending[gBufferedTreeInput.pendingLen++] = (wchar_t)wp;
+                  if (!SetTimer(hwnd, kBufferedTreeInputTimer, (UINT)kBufferedTreeInputTimeoutMs, nullptr)) {
+                      FinishBufferedTreeDigits(false);
+                  }
+                  ev->result = 0;
+                  ev->didHandle = true;
+                  return true;
+              }
+
+              if (gBufferedTreeInput.pendingHwnd == hwnd && gBufferedTreeInput.pendingLen > 0) {
+                  // A period or another character proves this is a text query, not a row number.
+                  FinishBufferedTreeDigits(true);
+              }
+              gBufferedTreeInput.nativeSearchHwnd = hwnd;
+              gBufferedTreeInput.nativeSearchTime = now;
+              return false; // let the native TreeView process this WM_CHAR
+          }
+
+          '@
+          $tree = Replace-Once $tree 'void TreeView::WndProc(ControlBase::WndProcEvent* ev) {' ($treeHelper + 'void TreeView::WndProc(ControlBase::WndProcEvent* ev) {') 'TreeView input helper insertion'
+          $treeWndProcAnchor = '(void TreeView::WndProc\\(ControlBase::WndProcEvent\\* ev\\) \\{\\s*TreeView\\* w = this;)'
+          $treeWndProcCount = [regex]::Matches($tree, $treeWndProcAnchor).Count
+          if ($treeWndProcCount -ne 1) {
+              throw "TreeView input handler call: expected one WndProc-local anchor, found $treeWndProcCount"
+          }
+          $tree = [regex]::Replace($tree, $treeWndProcAnchor, '$1' + "`n    if (HandleBufferedTreeInput(ev)) { return; }", 1)
+          $numberRows = @'
+                  if (drawStage == CDDS_ITEMPREPAINT) {
+                      ev.result |= CDRF_NOTIFYPOSTPAINT;
+                  }
+                  if (drawStage == CDDS_ITEMPOSTPAINT && hItem) {
+                      int visibleOrdinal = 1;
+                      HTREEITEM visibleRow = TreeView_GetFirstVisible(w->hwnd);
+                      while (visibleRow && visibleRow != hItem && visibleOrdinal <= 99) {
+                          visibleRow = TreeView_GetNextVisible(w->hwnd, visibleRow);
+                          visibleOrdinal++;
+                      }
+                      if (visibleRow == hItem && visibleOrdinal <= 99) {
+                          wchar_t visibleNumber[8]{};
+                          swprintf_s(visibleNumber, dimof(visibleNumber), L"%02d", visibleOrdinal);
+                          RECT visibleRowRect{};
+                          RECT visibleClientRect{};
+                          if (TreeView_GetItemRect(w->hwnd, hItem, &visibleRowRect, FALSE) &&
+                              GetClientRect(w->hwnd, &visibleClientRect)) {
+                              RECT numberRect{visibleClientRect.right - 68, visibleRowRect.top,
+                                              visibleClientRect.right - 42, visibleRowRect.bottom};
+                              SetBkMode(ev.nm->nmcd.hdc, TRANSPARENT);
+                              SetTextColor(ev.nm->nmcd.hdc, RGB(75, 75, 75));
+                              DrawTextW(ev.nm->nmcd.hdc, visibleNumber, -1, &numberRect,
+                                        DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+                          }
+                      }
+                  }
+          '@
+          $tree = Replace-Once $tree '        onCustomDraw.Call(&ev);' ('        onCustomDraw.Call(&ev);' + "`n" + $numberRows.TrimEnd()) 'visible row numbering insertion'
+          Write-Utf8NoBom $treePath $tree
+
+          # 2. Route printable keys from the two target trees around app accelerators.
+          $sumatraPath = 'src/SumatraPDF.cpp'
+          $sumatra = [System.IO.File]::ReadAllText($sumatraPath)
+          if ($sumatra.Contains('CustomTreeNavigationKey') -or $sumatra.Contains('CustomTreeRoutingAfterV23') -or
+              $sumatra.Contains('SumatraNumericTree') -or $sumatra.Contains('gCustomTreeSelectionOnly')) {
+              throw 'SumatraPDF.cpp already contains competing tree-key routing; refusing to layer another handler.'
+          }
+          $route = @'
+              // Let printable input reach the native Bookmarks/Favorites TreeView.
+              if (msg.message == WM_KEYDOWN && !IsCtrlPressed() && !IsAltPressed()) {
+                  MainWindow* numericTreeWin = FindMainWindowByHwnd(msg.hwnd);
+                  bool isNumericTree = numericTreeWin &&
+                      ((numericTreeWin->tocTreeView && msg.hwnd == numericTreeWin->tocTreeView->hwnd) ||
+                       (numericTreeWin->favTreeView && msg.hwnd == numericTreeWin->favTreeView->hwnd));
+                  if (isNumericTree) {
+                      SetPropW(msg.hwnd, L"SumatraNumericTree", (HANDLE)1);
+                      WPARAM key = msg.wParam;
+                      bool isTypeAheadKey =
+                          (key >= 'A' && key <= 'Z') || (key >= '0' && key <= '9') ||
+                          (key >= VK_NUMPAD0 && key <= VK_NUMPAD9) || key == VK_SPACE ||
+                          key == VK_DECIMAL || key == VK_OEM_PERIOD || key == VK_OEM_COMMA ||
+                          key == VK_OEM_MINUS || key == VK_OEM_PLUS ||
+                          (key >= VK_OEM_1 && key <= VK_OEM_8) || key == VK_OEM_102;
+                      if (isTypeAheadKey) {
+                          return false;
+                      }
+                  }
+              }
+          '@
+          $sumatra = Replace-Once $sumatra '    HWND hwndAccel;' ($route + '    HWND hwndAccel;') 'TreeView accelerator routing insertion'
+          Write-Utf8NoBom $sumatraPath $sumatra
+
+          # 3. Let numeric row selection trigger the existing Bookmarks selection callback.
+          $tocPath = 'src/TableOfContents.cpp'
+          $toc = [System.IO.File]::ReadAllText($tocPath)
+          if ($toc.Contains('gCustomNumericSelecting')) { throw 'TOC numeric selection hook already exists.' }
+          $toc = Replace-Once $toc 'static void TocTreeSelectionChanged(TreeView::SelectionChangedEvent* ev) {' "extern bool gCustomNumericSelecting;`nstatic void TocTreeSelectionChanged(TreeView::SelectionChangedEvent* ev) {" 'TOC numeric selection declaration'
+          $toc = Replace-Once $toc '    bool shouldHandle = ev->byKeyboard || ev->byMouse;' '    bool shouldHandle = ev->byKeyboard || ev->byMouse || gCustomNumericSelecting;' 'TOC numeric selection guard'
+          Write-Utf8NoBom $tocPath $toc
+
+          # 4. Number every enabled menu entry recursively; digits select, Enter/Space activate.
+          $favPath = 'src/Favorites.cpp'
+          $fav = [System.IO.File]::ReadAllText($favPath)
+          if ($fav.Contains('FavNumberedMenuState')) { throw 'Favorites numeric menu hook already exists.' }
+          $favHelper = @'
+          struct FavNumberedMenuLevel {
+              HMENU menu = nullptr;
+              int count = 0;
+              int positions[100]{};
+              int typed = 0;
+              DWORD last = 0;
+          };
+          struct FavNumberedMenuState {
+              FavNumberedMenuLevel levels[16]{};
+              int levelCount = 0;
+          };
+          static void FavNumberMenuItemsRecursive(HMENU menu, FavNumberedMenuState* state) {
+              if (!menu || state->levelCount >= (int)dimof(state->levels)) {
+                  return;
+              }
+              FavNumberedMenuLevel* menuLevel = &state->levels[state->levelCount++];
+              menuLevel->menu = menu;
+              int favLevelItemCount = GetMenuItemCount(menu);
+              for (int favLevelPosition = 0; favLevelPosition < favLevelItemCount && menuLevel->count < 99;
+                   ++favLevelPosition) {
+                  MENUITEMINFOW favLevelItemInfo{};
+                  favLevelItemInfo.cbSize = sizeof(favLevelItemInfo);
+                  favLevelItemInfo.fMask = MIIM_FTYPE | MIIM_STATE | MIIM_SUBMENU | MIIM_STRING;
+                  wchar_t favLevelTitle[256]{};
+                  favLevelItemInfo.dwTypeData = favLevelTitle;
+                  favLevelItemInfo.cch = 255;
+                  if (!GetMenuItemInfoW(menu, favLevelPosition, TRUE, &favLevelItemInfo) ||
+                      (favLevelItemInfo.fType & MFT_SEPARATOR) ||
+                      (favLevelItemInfo.fState & (MFS_DISABLED | MFS_GRAYED))) {
+                      continue;
+                  }
+                  wchar_t favSafeTitle[256]{};
+                  int favSafeLen = 0;
+                  for (int favTitleIndex = 0; favLevelTitle[favTitleIndex] && favSafeLen < 254; ++favTitleIndex) {
+                      wchar_t favTitleChar = favLevelTitle[favTitleIndex];
+                      if (favTitleChar == L'&' && favLevelTitle[favTitleIndex + 1] == L'&') {
+                          favSafeTitle[favSafeLen++] = L'&';
+                          favSafeTitle[favSafeLen++] = L'&';
+                          ++favTitleIndex;
+                          continue;
+                      }
+                      if (favTitleChar == L'&' && favLevelTitle[favTitleIndex + 1] >= L'0' &&
+                          favLevelTitle[favTitleIndex + 1] <= L'9') {
+                          favSafeTitle[favSafeLen++] = L'&';
+                      }
+                      favSafeTitle[favSafeLen++] = favTitleChar;
+                  }
+                  int favLevelNumber = menuLevel->count + 1;
+                  wchar_t favLevelNumberedTitle[300]{};
+                  swprintf_s(favLevelNumberedTitle, dimof(favLevelNumberedTitle), L"%d  %s", favLevelNumber,
+                             favSafeTitle);
+                  MENUITEMINFOW favLevelTextInfo{};
+                  favLevelTextInfo.cbSize = sizeof(favLevelTextInfo);
+                  favLevelTextInfo.fMask = MIIM_STRING;
+                  favLevelTextInfo.dwTypeData = favLevelNumberedTitle;
+                  favLevelTextInfo.cch = (UINT)lstrlenW(favLevelNumberedTitle);
+                  if (!SetMenuItemInfoW(menu, favLevelPosition, TRUE, &favLevelTextInfo)) {
+                      continue;
+                  }
+                  menuLevel->count = favLevelNumber;
+                  menuLevel->positions[favLevelNumber] = favLevelPosition;
+                  if (favLevelItemInfo.hSubMenu) {
+                      FavNumberMenuItemsRecursive(favLevelItemInfo.hSubMenu, state);
+                  }
+              }
+          }
+          static LRESULT CALLBACK FavNumberedMenuSubclassProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp,
+                                                                UINT_PTR /*subclassId*/, DWORD_PTR refData) {
+              auto* menuState = reinterpret_cast<FavNumberedMenuState*>(refData);
+              FavNumberedMenuLevel* activeLevel = nullptr;
+              if (msg == WM_MENUCHAR && menuState) {
+                  HMENU activeMenu = (HMENU)lp;
+                  for (int levelIndex = 0; levelIndex < menuState->levelCount; ++levelIndex) {
+                      if (menuState->levels[levelIndex].menu == activeMenu) {
+                          activeLevel = &menuState->levels[levelIndex];
+                          break;
+                      }
+                  }
+              }
+              if (activeLevel) {
+                  wchar_t ch = (wchar_t)LOWORD(wp);
+                  if (ch >= L'0' && ch <= L'9') {
+                      DWORD now = GetTickCount();
+                      if (now - activeLevel->last > 1200) {
+                          activeLevel->typed = 0;
+                      }
+                      int digit = (int)(ch - L'0');
+                      int candidate = activeLevel->typed * 10 + digit;
+                      if (candidate < 1 || candidate > activeLevel->count) {
+                          activeLevel->typed = 0;
+                          activeLevel->last = now;
+                          // Close this menu level rather than leave the first digit selected.
+                          return MAKELRESULT(0, MNC_CLOSE);
+                      }
+                      activeLevel->typed = candidate;
+                      activeLevel->last = now;
+                      return MAKELRESULT(activeLevel->positions[candidate], MNC_SELECT);
+                  }
+                  if (ch == L' ') {
+                      int favActiveItemCount = GetMenuItemCount(activeLevel->menu);
+                      for (int favActivePosition = 0; favActivePosition < favActiveItemCount; ++favActivePosition) {
+                          MENUITEMINFOW favActiveItemInfo{};
+                          favActiveItemInfo.cbSize = sizeof(favActiveItemInfo);
+                          favActiveItemInfo.fMask = MIIM_STATE;
+                          if (GetMenuItemInfoW(activeLevel->menu, favActivePosition, TRUE, &favActiveItemInfo) &&
+                              (favActiveItemInfo.fState & MFS_HILITE)) {
+                              return MAKELRESULT(favActivePosition, MNC_EXECUTE);
+                          }
+                      }
+                      return MAKELRESULT(0, MNC_IGNORE);
+                  }
+              }
+              return DefSubclassProc(hwnd, msg, wp, lp);
+          }
+          '@
+          $fav = Replace-Once $fav 'static void FavTreeContextMenu(ContextMenuEvent* ev) {' ($favHelper + 'static void FavTreeContextMenu(ContextMenuEvent* ev) {') 'Favorites numbered-menu helper insertion'
+          $favNumbering = @'
+              FavNumberedMenuState favNumberedMenuState{};
+              FavNumberMenuItemsRecursive(popup, &favNumberedMenuState);
+              UINT_PTR favNumberedMenuSubclassId = NextSubclassId();
+              bool favNumberedMenuSubclassInstalled = favNumberedMenuState.levels[0].count > 0 &&
+                  SetWindowSubclass(win->hwndFrame, FavNumberedMenuSubclassProc, favNumberedMenuSubclassId,
+                                    (DWORD_PTR)&favNumberedMenuState);
+          '@
+          $fav = Replace-Once $fav '    uint flags = TPM_RETURNCMD | TPM_RIGHTBUTTON;' ($favNumbering + '    uint flags = TPM_RETURNCMD | TPM_RIGHTBUTTON;') 'Favorites menu numbering insertion'
+          $fav = Replace-Once $fav '    int cmd = TrackPopupMenu(popup, flags, pt.x, pt.y, 0, win->hwndFrame, nullptr);' ('    int cmd = TrackPopupMenu(popup, flags, pt.x, pt.y, 0, win->hwndFrame, nullptr);' + "`n    if (favNumberedMenuSubclassInstalled) {`n        RemoveWindowSubclass(win->hwndFrame, FavNumberedMenuSubclassProc, favNumberedMenuSubclassId);`n    }") 'Favorites menu subclass cleanup'
+          Write-Utf8NoBom $favPath $fav
+
+          $toc = [System.IO.File]::ReadAllText($tocPath)
+          if ($toc.Contains('TocNumberedMenuState')) { throw 'Bookmarks numeric menu hook already exists.' }
+          $tocHelper = @'
+          struct TocNumberedMenuLevel {
+              HMENU menu = nullptr;
+              int count = 0;
+              int positions[100]{};
+              int typed = 0;
+              DWORD last = 0;
+          };
+          struct TocNumberedMenuState {
+              TocNumberedMenuLevel levels[16]{};
+              int levelCount = 0;
+          };
+          static void TocNumberMenuItemsRecursive(HMENU menu, TocNumberedMenuState* state) {
+              if (!menu || state->levelCount >= (int)dimof(state->levels)) {
+                  return;
+              }
+              TocNumberedMenuLevel* menuLevel = &state->levels[state->levelCount++];
+              menuLevel->menu = menu;
+              int tocLevelItemCount = GetMenuItemCount(menu);
+              for (int tocLevelPosition = 0; tocLevelPosition < tocLevelItemCount && menuLevel->count < 99;
+                   ++tocLevelPosition) {
+                  MENUITEMINFOW tocLevelItemInfo{};
+                  tocLevelItemInfo.cbSize = sizeof(tocLevelItemInfo);
+                  tocLevelItemInfo.fMask = MIIM_FTYPE | MIIM_STATE | MIIM_SUBMENU | MIIM_STRING;
+                  wchar_t tocLevelTitle[256]{};
+                  tocLevelItemInfo.dwTypeData = tocLevelTitle;
+                  tocLevelItemInfo.cch = 255;
+                  if (!GetMenuItemInfoW(menu, tocLevelPosition, TRUE, &tocLevelItemInfo) ||
+                      (tocLevelItemInfo.fType & MFT_SEPARATOR) ||
+                      (tocLevelItemInfo.fState & (MFS_DISABLED | MFS_GRAYED))) {
+                      continue;
+                  }
+                  wchar_t tocSafeTitle[256]{};
+                  int tocSafeLen = 0;
+                  for (int tocTitleIndex = 0; tocLevelTitle[tocTitleIndex] && tocSafeLen < 254; ++tocTitleIndex) {
+                      wchar_t tocTitleChar = tocLevelTitle[tocTitleIndex];
+                      if (tocTitleChar == L'&' && tocLevelTitle[tocTitleIndex + 1] == L'&') {
+                          tocSafeTitle[tocSafeLen++] = L'&';
+                          tocSafeTitle[tocSafeLen++] = L'&';
+                          ++tocTitleIndex;
+                          continue;
+                      }
+                      if (tocTitleChar == L'&' && tocLevelTitle[tocTitleIndex + 1] >= L'0' &&
+                          tocLevelTitle[tocTitleIndex + 1] <= L'9') {
+                          tocSafeTitle[tocSafeLen++] = L'&';
+                      }
+                      tocSafeTitle[tocSafeLen++] = tocTitleChar;
+                  }
+                  int tocLevelNumber = menuLevel->count + 1;
+                  wchar_t tocLevelNumberedTitle[300]{};
+                  swprintf_s(tocLevelNumberedTitle, dimof(tocLevelNumberedTitle), L"%d  %s", tocLevelNumber,
+                             tocSafeTitle);
+                  MENUITEMINFOW tocLevelTextInfo{};
+                  tocLevelTextInfo.cbSize = sizeof(tocLevelTextInfo);
+                  tocLevelTextInfo.fMask = MIIM_STRING;
+                  tocLevelTextInfo.dwTypeData = tocLevelNumberedTitle;
+                  tocLevelTextInfo.cch = (UINT)lstrlenW(tocLevelNumberedTitle);
+                  if (!SetMenuItemInfoW(menu, tocLevelPosition, TRUE, &tocLevelTextInfo)) {
+                      continue;
+                  }
+                  menuLevel->count = tocLevelNumber;
+                  menuLevel->positions[tocLevelNumber] = tocLevelPosition;
+                  if (tocLevelItemInfo.hSubMenu) {
+                      TocNumberMenuItemsRecursive(tocLevelItemInfo.hSubMenu, state);
+                  }
+              }
+          }
+          static LRESULT CALLBACK TocNumberedMenuSubclassProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp,
+                                                               UINT_PTR /*subclassId*/, DWORD_PTR refData) {
+              auto* menuState = reinterpret_cast<TocNumberedMenuState*>(refData);
+              TocNumberedMenuLevel* activeLevel = nullptr;
+              if (msg == WM_MENUCHAR && menuState) {
+                  HMENU activeMenu = (HMENU)lp;
+                  for (int levelIndex = 0; levelIndex < menuState->levelCount; ++levelIndex) {
+                      if (menuState->levels[levelIndex].menu == activeMenu) {
+                          activeLevel = &menuState->levels[levelIndex];
+                          break;
+                      }
+                  }
+              }
+              if (activeLevel) {
+                  wchar_t ch = (wchar_t)LOWORD(wp);
+                  if (ch >= L'0' && ch <= L'9') {
+                      DWORD now = GetTickCount();
+                      if (now - activeLevel->last > 1200) {
+                          activeLevel->typed = 0;
+                      }
+                      int digit = (int)(ch - L'0');
+                      int candidate = activeLevel->typed * 10 + digit;
+                      if (candidate < 1 || candidate > activeLevel->count) {
+                          activeLevel->typed = 0;
+                          activeLevel->last = now;
+                          // Close this menu level rather than leave the first digit selected.
+                          return MAKELRESULT(0, MNC_CLOSE);
+                      }
+                      activeLevel->typed = candidate;
+                      activeLevel->last = now;
+                      return MAKELRESULT(activeLevel->positions[candidate], MNC_SELECT);
+                  }
+                  if (ch == L' ') {
+                      int tocActiveItemCount = GetMenuItemCount(activeLevel->menu);
+                      for (int tocActivePosition = 0; tocActivePosition < tocActiveItemCount; ++tocActivePosition) {
+                          MENUITEMINFOW tocActiveItemInfo{};
+                          tocActiveItemInfo.cbSize = sizeof(tocActiveItemInfo);
+                          tocActiveItemInfo.fMask = MIIM_STATE;
+                          if (GetMenuItemInfoW(activeLevel->menu, tocActivePosition, TRUE, &tocActiveItemInfo) &&
+                              (tocActiveItemInfo.fState & MFS_HILITE)) {
+                              return MAKELRESULT(tocActivePosition, MNC_EXECUTE);
+                          }
+                      }
+                      return MAKELRESULT(0, MNC_IGNORE);
+                  }
+              }
+              return DefSubclassProc(hwnd, msg, wp, lp);
+          }
+          '@
+          $toc = Replace-Once $toc 'static void TocContextMenu(ContextMenuEvent* ev) {' ($tocHelper + 'static void TocContextMenu(ContextMenuEvent* ev) {') 'Bookmarks numbered-menu helper insertion'
+          $tocNumbering = @'
+              TocNumberedMenuState tocNumberedMenuState{};
+              TocNumberMenuItemsRecursive(popup, &tocNumberedMenuState);
+              UINT_PTR tocNumberedMenuSubclassId = NextSubclassId();
+              bool tocNumberedMenuSubclassInstalled = tocNumberedMenuState.levels[0].count > 0 &&
+                  SetWindowSubclass(win->hwndFrame, TocNumberedMenuSubclassProc, tocNumberedMenuSubclassId,
+                                    (DWORD_PTR)&tocNumberedMenuState);
+          '@
+          $toc = Replace-Once $toc '    uint flags = TPM_RETURNCMD | TPM_RIGHTBUTTON;' ($tocNumbering + '    uint flags = TPM_RETURNCMD | TPM_RIGHTBUTTON;') 'Bookmarks menu numbering insertion'
+          $toc = Replace-Once $toc '    int cmd = TrackPopupMenu(popup, flags, pt.x, pt.y, 0, win->hwndFrame, nullptr);' ('    int cmd = TrackPopupMenu(popup, flags, pt.x, pt.y, 0, win->hwndFrame, nullptr);' + "`n    if (tocNumberedMenuSubclassInstalled) {`n        RemoveWindowSubclass(win->hwndFrame, TocNumberedMenuSubclassProc, tocNumberedMenuSubclassId);`n    }") 'Bookmarks menu subclass cleanup'
+          Write-Utf8NoBom $tocPath $toc
+
+          # Fail fast if an earlier competing implementation or the known compile traps appear.
+          $treeCheck = [System.IO.File]::ReadAllText($treePath)
+          $sumatraCheck = [System.IO.File]::ReadAllText($sumatraPath)
+          $favCheck = [System.IO.File]::ReadAllText($favPath)
+          $tocCheck = [System.IO.File]::ReadAllText($tocPath)
+          if ($sumatraCheck.Contains('CustomTreeNavigationKey') -or $treeCheck.Contains('customDot') -or
+              $treeCheck.Contains('queryTree') -or $sumatraCheck.Contains('gCustomTreeSelectionOnly')) {
+              throw 'Competing keyboard interception code remains after focused patch.'
+          }
+          if ($favCheck.Contains('cd->nmcd.hdr.hwndFrom') -or $tocCheck.Contains('cd->nmcd.hdr.hwndFrom')) {
+              throw 'Known C2039 invalid NMHDR access detected.'
+          }
+          Write-Host 'Focused TreeView search and numbered context-menu patches applied.'
+      - name: Check patch scope and whitespace
+        shell: pwsh
+        run: |
+          git diff --check
+          if ($LASTEXITCODE -ne 0) { throw 'git diff --check failed.' }
+          $expected = @('src/gui/win/TreeView.cpp', 'src/SumatraPDF.cpp', 'src/TableOfContents.cpp', 'src/Favorites.cpp')
+          $changed = @(git diff --name-only)
+          $unexpected = @($changed | Where-Object { $_ -notin $expected })
+          if ($unexpected.Count -gt 0) { throw "Unexpected files changed: $($unexpected -join ', ')" }
+          foreach ($file in $expected) { if ($file -notin $changed) { throw "Expected source file was not changed: $file" } }
+      - name: Build portable Windows x64
+        shell: pwsh
+        run: bun cmd/build.ts -all
+      - name: Upload portable executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: SumatraPDF-v37-two-feature-focused
+          path: out/rel64/SumatraPDF-static.exe
+          if-no-files-found: error
+          retention-days: 7
