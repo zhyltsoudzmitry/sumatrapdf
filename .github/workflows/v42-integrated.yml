@@ -1,6 +1,4 @@
-name: v42 integration candidate-fix1
-on:
-  workflow_dispatch: null
+name: v42 integration candidate-fix2
 permissions:
   contents: read
 jobs:
